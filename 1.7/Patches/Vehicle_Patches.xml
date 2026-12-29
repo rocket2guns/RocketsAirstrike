@@ -177,6 +177,29 @@
         </match>
     </Operation>
 
+    <!-- Vanilla Vehicles Expanded: add paradrop to the Smuggler (1 pilot, 3 passengers) -->
+    <Operation Class="PatchOperationFindMod">
+        <mods>
+            <li>Vanilla Vehicles Expanded</li>
+        </mods>
+        <match Class="PatchOperationAdd">
+            <xpath>Defs/Vehicles.VehicleDef[defName="VVE_Smuggler"]/comps</xpath>
+            <value>
+                <li Class="AirstrikeMod.CompProperties_AirstrikeParadrop">
+                    <skyfallerBombing>ROCKET_BombingPass</skyfallerBombing>
+                    <requiredSkill>Intellectual</requiredSkill>
+                    <requiredSkillLevel>4</requiredSkillLevel>
+                    <scatter>1</scatter>
+                    <skillScatter>4</skillScatter>
+                    <dropSpacingCells>3</dropSpacingCells>
+                    <injuryChance>0.08</injuryChance>
+                    <skillInjuryReduction>0.75</skillInjuryReduction>
+                    <injuryDamage>4~9</injuryDamage>
+                </li>
+            </value>
+        </match>
+    </Operation>
+
     <!-- Vanilla Vehicles Expanded: add local-flight comp to the Mosquito (VTOL) -->
     <Operation Class="PatchOperationFindMod">
         <mods>

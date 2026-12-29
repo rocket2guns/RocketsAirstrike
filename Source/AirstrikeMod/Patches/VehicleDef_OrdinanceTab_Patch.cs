@@ -6,7 +6,7 @@ using Verse;
 
 namespace AirstrikeMod.Patches
 {
-    /// <summary>Auto-injects ITab_Vehicle_Ordinance onto any VehicleDef whose XML adds at least one ordinance-requiring airstrike comp</summary>
+    /// <summary>Auto-injects the Ordinance and Paradrop tabs onto any VehicleDef whose XML adds a comp that needs them.</summary>
     [HarmonyPatch(typeof(VehicleDef), nameof(VehicleDef.ResolveReferences))]
     internal static class VehicleDef_OrdinanceTab_Patch
     {
@@ -14,21 +14,23 @@ namespace AirstrikeMod.Patches
         private static void Prefix(VehicleDef __instance)
         {
             if (__instance.comps == null) return;
-            var needsTab = false;
+            var needsOrdinance = false;
+            var needsParadrop = false;
             for (var i = 0; i < __instance.comps.Count; i++)
             {
-                if (__instance.comps[i] is CompProperties_AirstrikeBase
-                    && !(__instance.comps[i] is CompProperties_AirstrikeStrafingRun))
-                {
-                    needsTab = true;
-                    break;
-                }
+                var comp = __instance.comps[i];
+                if (comp is CompProperties_AirstrikeParadrop) needsParadrop = true;
+                else if (comp is CompProperties_AirstrikeBase and not CompProperties_AirstrikeStrafingRun)
+                    needsOrdinance = true;
             }
-            if (!needsTab) return;
+            if (needsOrdinance) AddTab(__instance, typeof(ITab_Vehicle_Ordinance));
+            if (needsParadrop) AddTab(__instance, typeof(ITab_Vehicle_Paradrop));
+        }
 
-            __instance.inspectorTabs ??= new List<Type>();
-            if (!__instance.inspectorTabs.Contains(typeof(ITab_Vehicle_Ordinance)))
-                __instance.inspectorTabs.Add(typeof(ITab_Vehicle_Ordinance));
+        private static void AddTab(VehicleDef def, Type tab)
+        {
+            def.inspectorTabs ??= new List<Type>();
+            if (!def.inspectorTabs.Contains(tab)) def.inspectorTabs.Add(tab);
         }
     }
 }

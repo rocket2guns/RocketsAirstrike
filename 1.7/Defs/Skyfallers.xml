@@ -6,6 +6,26 @@
         <thingClass>AirstrikeMod.VehicleSkyfaller_Bombing</thingClass>
     </ThingDef>
 
+    <!-- Canopy, shadow and rope drawing come from Vehicle Framework; descent time is set per drop from the aircraft altitude and this speed. -->
+    <Vehicles.AirdropDef ParentName="AerialVehicleAirdrop">
+        <defName>ROCKET_Paratrooper</defName>
+        <label>paratrooper</label>
+        <thingClass>AirstrikeMod.ParadropSkyfaller</thingClass>
+        <skyfaller>
+            <speed>0.03</speed>
+            <ticksToImpactRange>200~200</ticksToImpactRange>
+            <impactSound>Longjump_Land</impactSound>
+        </skyfaller>
+        <ropes>
+            <li><from>(-2.4, 5)</from><to>(0, 0)</to><layer>-1</layer></li>
+            <li><from>(2.4, 5)</from><to>(0, 0)</to><layer>-1</layer></li>
+            <li><from>(-1.64, 6)</from><to>(0, 0)</to><layer>-1</layer></li>
+            <li><from>(1.64, 6)</from><to>(0, 0)</to><layer>-1</layer></li>
+            <li><from>(-0.68, 6)</from><to>(0, 0)</to><layer>-1</layer></li>
+            <li><from>(0.68, 6)</from><to>(0, 0)</to><layer>-1</layer></li>
+        </ropes>
+    </Vehicles.AirdropDef>
+
     <ThingDef ParentName="VehicleSkyfallerBase">
         <defName>ROCKET_HoverLaunch</defName>
         <thingClass>AirstrikeMod.VehicleSkyfaller_HoverLaunch</thingClass>

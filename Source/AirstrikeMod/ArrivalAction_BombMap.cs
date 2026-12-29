@@ -49,6 +49,11 @@ namespace AirstrikeMod
         public int hoverTakeoffTicks = 90;
         public int hoverLandingTicks = 90;
 
+        public List<Pawn> jumpers;
+        public float jumperInjuryChance;
+        public FloatRange jumperInjuryDamage;
+        public int jumperLandingRadius = 12;
+
         public override bool DestroyOnArrival => false;
 
         public ArrivalAction_BombMap()
@@ -184,6 +189,10 @@ namespace AirstrikeMod
             skyfaller.strafingRunWidth = strafingRunWidth;
             skyfaller.inPlaceMode = inPlaceAnchor.HasValue;
             skyfaller.hoverLandingTicks = hoverLandingTicks;
+            skyfaller.jumpers = jumpers;
+            skyfaller.jumperInjuryChance = jumperInjuryChance;
+            skyfaller.jumperInjuryDamage = jumperInjuryDamage;
+            skyfaller.jumperLandingRadius = jumperLandingRadius;
 
             IntVec3 spawnCell;
             Rot4 spawnRot;
@@ -392,6 +401,10 @@ namespace AirstrikeMod
             Scribe_Values.Look(ref hoverApproachCells, nameof(hoverApproachCells), 5);
             Scribe_Values.Look(ref hoverTakeoffTicks, nameof(hoverTakeoffTicks), 90);
             Scribe_Values.Look(ref hoverLandingTicks, nameof(hoverLandingTicks), 90);
+            Scribe_Collections.Look(ref jumpers, nameof(jumpers), LookMode.Reference);
+            Scribe_Values.Look(ref jumperInjuryChance, nameof(jumperInjuryChance));
+            Scribe_Values.Look(ref jumperInjuryDamage, nameof(jumperInjuryDamage));
+            Scribe_Values.Look(ref jumperLandingRadius, nameof(jumperLandingRadius), 12);
         }
     }
 }

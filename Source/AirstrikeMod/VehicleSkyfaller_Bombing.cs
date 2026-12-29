@@ -73,6 +73,12 @@ namespace AirstrikeMod
         public SkillDef xpSkill;
         private bool strafingXpGranted;
 
+        public List<Pawn> jumpers;
+        public int jumperIdx;
+        public float jumperInjuryChance;
+        public FloatRange jumperInjuryDamage;
+        public int jumperLandingRadius = 12;
+
         protected int ticksRunning;
         protected List<bool> bombsDropped;
         protected float progress;
@@ -632,6 +638,11 @@ namespace AirstrikeMod
                 FireStrafingBullet(cell);
                 return;
             }
+            if (pattern is OrdinancePattern.Paradrop)
+            {
+                DropJumper(cell);
+                return;
+            }
             DropBomb(cell);
         }
 
@@ -651,6 +662,25 @@ namespace AirstrikeMod
             chosenPilot.records.AddTo(AirstrikeDefOf.RocketsAirstrike_OrdinanceDropped, 1);
             if (xpSkill != null)
                 chosenPilot.skills?.Learn(xpSkill, CompAirstrikeBase.XP_PER_MUNITION);
+        }
+
+        private void DropJumper(IntVec3 cell)
+        {
+            if (jumpers == null || jumperIdx >= jumpers.Count) return;
+            var pawn = jumpers[jumperIdx++];
+            if (pawn == null || pawn.Dead || pawn.Downed || !vehicle.AllPawnsAboard.Contains(pawn)) return;
+
+            if (!ParadropSkyfaller.TryFindLandingCell(ApplyScatter(cell), Map, jumperLandingRadius, out var landing))
+            {
+                Messages.Message("ROCKET_ParadropNoLanding".Translate(pawn.LabelShort),
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+            if (!vehicle.RemovePawn(pawn)) return;
+
+            PlayBombFireSound();
+            if (xpSkill != null) chosenPilot?.skills?.Learn(xpSkill, CompAirstrikeBase.XP_PER_MUNITION);
+            ParadropSkyfaller.Drop(pawn, landing, Map, visualAltitude, jumperInjuryChance, jumperInjuryDamage);
         }
 
         private const float STRAFING_XP_PER_SORTIE = 50f;
@@ -939,6 +969,11 @@ namespace AirstrikeMod
             Scribe_References.Look(ref chosenPilot, nameof(chosenPilot));
             Scribe_Defs.Look(ref xpSkill, nameof(xpSkill));
             Scribe_Values.Look(ref strafingXpGranted, nameof(strafingXpGranted));
+            Scribe_Collections.Look(ref jumpers, nameof(jumpers), LookMode.Reference);
+            Scribe_Values.Look(ref jumperIdx, nameof(jumperIdx));
+            Scribe_Values.Look(ref jumperInjuryChance, nameof(jumperInjuryChance));
+            Scribe_Values.Look(ref jumperInjuryDamage, nameof(jumperInjuryDamage));
+            Scribe_Values.Look(ref jumperLandingRadius, nameof(jumperLandingRadius), 12);
             Scribe_Values.Look(ref progress, nameof(progress));
             Scribe_Collections.Look(ref waypoints, nameof(waypoints), LookMode.Value);
             Scribe_Collections.Look(ref waypointIsDrop, nameof(waypointIsDrop), LookMode.Value);

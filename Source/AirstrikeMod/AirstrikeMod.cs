@@ -78,6 +78,12 @@ namespace AirstrikeMod
             listing.Label(FuelLabel());
             Settings.fuelScale = listing.Slider(Settings.fuelScale, 0f, 1f);
 
+            listing.Gap(6f);
+            listing.CheckboxLabeled(
+                "ROCKET_ParadropInjuriesLabel".Translate(),
+                ref Settings.paradropInjuries,
+                "ROCKET_ParadropInjuriesDesc".Translate());
+
             listing.End();
         }
 
@@ -105,12 +111,14 @@ namespace AirstrikeMod
     {
         public float fuelScale = 1f;
         public bool debugDrawFlightPath;
+        public bool paradropInjuries = true;
 
         public override void ExposeData()
         {
             base.ExposeData();
             Scribe_Values.Look(ref fuelScale, nameof(fuelScale), 1f);
             Scribe_Values.Look(ref debugDrawFlightPath, nameof(debugDrawFlightPath));
+            Scribe_Values.Look(ref paradropInjuries, nameof(paradropInjuries), true);
         }
     }
 }

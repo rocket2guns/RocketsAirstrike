@@ -10,6 +10,8 @@ A RimWorld 1.6 and 1.7 mod for [Vehicle Framework](https://steamcommunity.com/sh
 - **Bombing Run** - a line of bombs along a rotatable rectangle. Spacing is driven by the selected bomb's explosion radius.
 - **Strafing Run** - cannon fire down a long, thin rectangle. Uses a separate cannon ammo type (steel by default), not the bomb pool.
 
+- **Paradrop** - passengers selected in the vehicle's **Paradrop** tab jump one by one along a chosen line and come down under parachutes, then the aircraft returns and lands. Pilots stay aboard. Jumpers land drafted on the nearest clear, unroofed cell, with a small chance of a leg injury that a skilled pilot reduces. Works across maps, so a squad can be dropped onto another map while the aircraft flies home.
+
 Each mode is a separate gizmo on the vehicle. A fourth **Select ordinance** gizmo picks which shell/bomb type the Precision and Bombing Run gizmos drop.
 
 ### Multi-target chains (Shift+click)
@@ -30,7 +32,7 @@ If you have more than one map loaded, clicking a strike gizmo opens a menu to pi
 
 ### Settings
 
-- **General** tab: fuel cost percentage for an airstrike sortie.
+- **General** tab: fuel cost percentage for an airstrike sortie, and a toggle for paradrop landing injuries.
 - **Debug** tab: draw the spline flight path in white for tuning.
 
 ## Vehicles that get the gizmos
@@ -43,7 +45,7 @@ If you have more than one map loaded, clicking a strike gizmo opens a menu to pi
 
 **Mod-gated compatibility patches** (no-op if the host mod isn't loaded)
 
-- **Vanilla Vehicles Expanded**: adds Precision + Strafing Run to the **Warbird**.
+- **Vanilla Vehicles Expanded**: adds Precision + Strafing Run to the **Warbird**. Adds Paradrop to the **Smuggler** (one pilot, three passengers).
 - **LTS Ammunition (Simple Ammo Pack)**: swaps the Falcon's strafing ammo from steel to `AmmoIndustrial`.
 
 You can hand-edit `1.7/Patches/Vehicle_Patches.xml` to add the gizmos to any other aerial vehicle.
@@ -141,6 +143,20 @@ These come from `CompProperties_AirstrikeBase`:
 | `bulletsPerRound` | `4` | Bullets spawned per fired cell. |
 | `spreadCells` | `1` | Per-bullet biaxial scatter on top of the run-width perpendicular offset. |
 | `fireOriginOffset` | `3` | Cells between bullet spawn point and its target cell (gives the bullet visible travel time). |
+
+### `CompProperties_AirstrikeParadrop` extras
+
+Paradrop is opt-in per vehicle: add this comp and the Paradrop tab appears. It needs no `ordinance` list. Anyone in a seat that is not required for movement can be selected.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `dropSpacingCells` | `3` | Cells between consecutive jumpers along the drop line. |
+| `landingSearchRadius` | `12` | How far a jumper may be moved from the scattered drop point to find a standable, unroofed cell. If none is found the jumper stays aboard. |
+| `injuryChance` | `0.08` | Per-jumper chance of a landing injury before pilot skill is applied. |
+| `skillInjuryReduction` | `0.75` | Fraction of `injuryChance` removed at full pilot ability. |
+| `injuryDamage` | `4~9` | Blunt damage range applied to a leg when a landing goes wrong. |
+
+The shared `scatter` and `skillScatter` fields spread jumpers around their drop points the same way they spread bombs.
 
 ### Sounds and visuals provided by the mod
 

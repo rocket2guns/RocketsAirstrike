@@ -6,5 +6,6 @@ namespace AirstrikeMod
         Line,
         Cluster, // unimplemented
         Strafing,
+        Paradrop,
     }
 }

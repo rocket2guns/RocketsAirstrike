@@ -20,6 +20,7 @@ namespace AirstrikeMod
         private int dropCount = 5;
         private int maxChain = 1;
         private float spacingMultiplier = CompProperties_AirstrikeBombingRun.DEFAULT_SPACING_MULTIPLIER;
+        private int spacingCells;
         private Action<List<BombingSegment>> action;
         private Func<LocalTargetInfo, bool> targetValidator;
         private Rot4 rotation = Rot4.East;
@@ -38,7 +39,8 @@ namespace AirstrikeMod
             Func<LocalTargetInfo, bool> targetValidator = null,
             Action actionWhenFinished = null,
             Texture2D mouseAttachment = null,
-            float spacingMultiplier = CompProperties_AirstrikeBombingRun.DEFAULT_SPACING_MULTIPLIER)
+            float spacingMultiplier = CompProperties_AirstrikeBombingRun.DEFAULT_SPACING_MULTIPLIER,
+            int spacingCells = 0)
         {
             this.vehicle = vehicle;
             this.map = map;
@@ -46,6 +48,7 @@ namespace AirstrikeMod
             this.dropCount = Mathf.Max(1, dropCount);
             this.maxChain = Mathf.Max(1, maxChain);
             this.spacingMultiplier = Mathf.Max(0f, spacingMultiplier);
+            this.spacingCells = Mathf.Max(0, spacingCells);
             this.action = action;
             this.targetValidator = targetValidator;
             this.actionWhenFinished = actionWhenFinished;
@@ -192,7 +195,7 @@ namespace AirstrikeMod
             DrawChainLines();
 
             var cursorCell = UI.MouseCell();
-            if (!cursorCell.InBounds(map) || ordinance == null)
+            if (!cursorCell.InBounds(map) || (ordinance == null && spacingCells == 0))
                 return;
 
             footprintBuffer.Clear();
@@ -268,6 +271,7 @@ namespace AirstrikeMod
 
         private int Spacing(ThingDef ord)
         {
+            if (spacingCells > 0) return spacingCells;
             var radius = ord?.projectileWhenLoaded?.projectile?.explosionRadius ?? 0f;
             return Mathf.Max(1, Mathf.FloorToInt(radius * spacingMultiplier));
         }

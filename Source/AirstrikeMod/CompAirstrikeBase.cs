@@ -390,6 +390,11 @@ namespace AirstrikeMod
         protected abstract int RequiredShells { get; }
         protected abstract OrdinancePattern Pattern { get; }
 
+        /// <summary>Lets a strike mode attach its own payload to the arrival action before launch.</summary>
+        protected virtual void ConfigureArrival(ArrivalAction_BombMap arrival)
+        {
+        }
+
         /// <summary>Strike modes that pick from the OrdinanceDef cargo list.</summary>
         public virtual bool RequiresOrdinance => true;
 
@@ -645,6 +650,7 @@ namespace AirstrikeMod
                 hoverApproachCells: BaseProps.hoverApproachCells,
                 hoverTakeoffTicks: BaseProps.hoverTakeoffTicks,
                 hoverLandingTicks: BaseProps.hoverLandingTicks);
+            ConfigureArrival(arrival);
 
             if (inPlace)
             {

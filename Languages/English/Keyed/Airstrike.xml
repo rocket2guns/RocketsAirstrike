@@ -6,6 +6,8 @@
     <ROCKET_TabGeneral>General</ROCKET_TabGeneral>
     <ROCKET_TabDebug>Debug</ROCKET_TabDebug>
     <ROCKET_FuelScaleLabel>Airstrike fuel cost: {0}% of one world-tile flight</ROCKET_FuelScaleLabel>
+    <ROCKET_ParadropInjuriesLabel>Paradrop landing injuries</ROCKET_ParadropInjuriesLabel>
+    <ROCKET_ParadropInjuriesDesc>Jumpers have a small chance of a leg injury on landing, reduced by the skill of the pilot. Turn off for injury-free drops.</ROCKET_ParadropInjuriesDesc>
     <ROCKET_DebugTabBlurb>Diagnostic overlays for tuning flight paths and waypoint placement. Most players can leave these off.</ROCKET_DebugTabBlurb>
     <ROCKET_DebugDrawFlightPathLabel>Draw flight path</ROCKET_DebugDrawFlightPathLabel>
     <ROCKET_DebugDrawFlightPathDesc>While a multi-target sortie is in the air, draw the spline path it follows as a polyline on the map. Useful for tuning curve tension and waypoint placement.</ROCKET_DebugDrawFlightPathDesc>
@@ -17,6 +19,14 @@
     <ROCKET_OrdinanceNone>None</ROCKET_OrdinanceNone>
     <ROCKET_OrdinanceCount>{0} (×{1})</ROCKET_OrdinanceCount>
 
+    <!-- Paradrop tab -->
+    <ROCKET_TabParadrop>Paradrop</ROCKET_TabParadrop>
+    <ROCKET_TabParadrop_Header>Jumpers</ROCKET_TabParadrop_Header>
+    <ROCKET_TabParadrop_All>All</ROCKET_TabParadrop_All>
+    <ROCKET_TabParadrop_None>None</ROCKET_TabParadrop_None>
+    <ROCKET_ParadropPilotTip>Pilots stay with the aircraft.</ROCKET_ParadropPilotTip>
+    <ROCKET_ParadropDownedTip>Downed pawns cannot jump.</ROCKET_ParadropDownedTip>
+
     <!-- Tab section fallback header when a ThingDef has no thingCategories -->
     <ROCKET_Category_Uncategorized>Uncategorized</ROCKET_Category_Uncategorized>
 
@@ -27,6 +37,12 @@
     <ROCKET_BombingRunDesc>Make a bombing pass dropping {0} rounds along a chosen line.</ROCKET_BombingRunDesc>
     <ROCKET_StrafingRun>Strafing Run</ROCKET_StrafingRun>
     <ROCKET_StrafingRunDesc>Strafe a chosen line. Fires {0} cannon rounds, consuming {1} {2} from cargo.</ROCKET_StrafingRunDesc>
+    <ROCKET_Paradrop>Paradrop</ROCKET_Paradrop>
+    <ROCKET_ParadropDesc>Make a pass over a chosen line and drop the passengers selected in the Paradrop tab by parachute, one at each point along it. The aircraft then returns and lands.</ROCKET_ParadropDesc>
+    <ROCKET_ParadropNoJumpers>Select who jumps in the Paradrop tab first.</ROCKET_ParadropNoJumpers>
+    <ROCKET_SelectTargetParadrop>Select drop line</ROCKET_SelectTargetParadrop>
+    <ROCKET_ParadropInjured>{0} was injured on landing.</ROCKET_ParadropInjured>
+    <ROCKET_ParadropNoLanding>{0} found no safe place to land and stayed aboard.</ROCKET_ParadropNoLanding>
     <ROCKET_LocalFlight>Local Flight</ROCKET_LocalFlight>
     <ROCKET_LocalFlightDesc>Ferry the vehicle to a chosen cell on this map. Rises in place, transits at altitude, and descends at the destination.</ROCKET_LocalFlightDesc>
     <ROCKET_HoldShiftMultiTarget>Hold SHIFT to select multiple targets</ROCKET_HoldShiftMultiTarget>
