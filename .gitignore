@@ -18,7 +18,6 @@ Source/Assemblies/
 *.nupkg
 packages/
 
-# Local notes / agent context
-CLAUDE.md
-**/CLAUDE.md
-.claude/
+
+# Baked asset packs
+Assets.zip*

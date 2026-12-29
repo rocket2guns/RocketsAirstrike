@@ -16,18 +16,7 @@ namespace AirstrikeMod.Patches
             if (__instance?.data?.graphicData is not GraphicDataOverlayPerRot perRot) return;
             if (!__result.draw) return;
 
-            Vector3? offset = transformData.orientation.AsInt switch
-            {
-                0 => perRot.drawOffsetNorth,
-                1 => perRot.drawOffsetEast,
-                2 => perRot.drawOffsetSouth,
-                3 => perRot.drawOffsetWest,
-                4 => perRot.drawOffsetNorthEast,
-                5 => perRot.drawOffsetSouthEast,
-                6 => perRot.drawOffsetSouthWest,
-                7 => perRot.drawOffsetNorthWest,
-                _ => null
-            };
+            var offset = perRot.OffsetFor(transformData.orientation.AsInt);
 
             if (!offset.HasValue) return;
 

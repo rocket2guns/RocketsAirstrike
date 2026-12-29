@@ -1,95 +1,70 @@
 using System.Collections.Generic;
-using System.Reflection;
 using HarmonyLib;
-using RimWorld;
 using SmashTools;
 using UnityEngine;
 using Vehicles;
-using Vehicles.Rendering;
 using Verse;
 
 namespace AirstrikeMod.Patches
 {
-    [HarmonyPatch(typeof(VehicleGhostUtility), nameof(VehicleGhostUtility.DrawGhostOverlays))]
+    /// <summary>Mirrors Vehicle Framework's DrawData overload, which every ghost path funnels into, adding the per-rotation overlay offset.</summary>
+    [HarmonyPatch(typeof(VehicleGhostUtility), nameof(VehicleGhostUtility.DrawGhostOverlays),
+        new[] { typeof(VehicleGhostUtility.DrawData), typeof(Graphic), typeof(float), typeof(Rot8?) },
+        new[] { ArgumentType.Ref, ArgumentType.Normal, ArgumentType.Normal, ArgumentType.Normal })]
     internal static class VehicleGhostUtility_DrawGhostOverlays_PerRot_Patch
     {
-        private static readonly MethodInfo GhostGraphicOverlaysForMI = AccessTools.Method(
-            typeof(VehicleGhostUtility), "GhostGraphicOverlaysFor");
-        private static readonly MethodInfo DrawGhostTurretTexturesMI = AccessTools.Method(
-            typeof(VehicleGhostUtility), "DrawGhostTurretTextures");
+        private delegate IEnumerable<(Graphic graphic, float rotation)> GhostOverlaysFor(VehicleDef vehicleDef, Color ghostColor);
+
+        private delegate void DrawTurrets(in VehicleGhostUtility.DrawData data);
+
+        private static readonly GhostOverlaysFor GhostGraphicOverlaysFor = AccessTools.MethodDelegate<GhostOverlaysFor>(
+            AccessTools.Method(typeof(VehicleGhostUtility), "GhostGraphicOverlaysFor"));
+
+        private static readonly DrawTurrets DrawGhostTurretTextures = AccessTools.MethodDelegate<DrawTurrets>(
+            AccessTools.Method(typeof(VehicleGhostUtility), "DrawGhostTurretTextures"));
 
         [HarmonyPrefix]
-        private static bool Prefix(IntVec3 center, Rot8 rot, VehicleDef vehicleDef,
-            Graphic baseGraphic, Color ghostCol, AltitudeLayer drawAltitude, Thing thing)
+        private static bool Prefix(ref VehicleGhostUtility.DrawData data, Graphic baseGraphic, float angle, Rot8? baseRot)
         {
+            var vehicleDef = data.vehicleDef;
             var overlays = vehicleDef.drawProperties?.overlays;
-            if (overlays == null || overlays.Count == 0) return true;
+            if (overlays == null || !HasPerRot(overlays)) return true;
 
-            var hasPerRot = false;
-            for (var i = 0; i < overlays.Count; i++)
+            var rot = (Rot4)(baseRot ?? data.rot);
+            var loc = data.DrawPos;
+            if (!Mathf.Approximately(angle, 0f))
             {
-                if (overlays[i].data.graphicData is GraphicDataOverlayPerRot)
-                {
-                    hasPerRot = true;
-                    break;
-                }
+                var offset = baseGraphic.DrawOffset(rot).RotatedBy(angle);
+                if ((Rot4)data.rot == Rot4.East) offset *= -1f;
+                loc += offset;
             }
-            if (!hasPerRot) return true;
 
-            var baseLoc = GenThing.TrueCenter(center, (Rot4)rot, vehicleDef.Size,
-                drawAltitude.AltitudeFor());
-            var bodyDrawLoc = baseLoc + baseGraphic.DrawOffsetFull(rot);
-
-            var ghostList = (IEnumerable<(Graphic graphic, float rotation)>)
-                GhostGraphicOverlaysForMI.Invoke(null, new object[] { vehicleDef, ghostCol });
-
-            var idx = 0;
-            foreach (var entry in ghostList)
+            var orientation = data.rot.AsInt;
+            var index = 0;
+            foreach (var entry in GhostGraphicOverlaysFor(vehicleDef, data.ghostColor))
             {
-                var graphic = entry.graphic;
-                var overlayRotation = entry.rotation;
-
-                Vector3? perRotOffset = null;
-                if (idx < overlays.Count
-                    && overlays[idx].data.graphicData is GraphicDataOverlayPerRot perRot)
-                {
-                    perRotOffset = rot.AsInt switch
-                    {
-                        0 => perRot.drawOffsetNorth,
-                        1 => perRot.drawOffsetEast,
-                        2 => perRot.drawOffsetSouth,
-                        3 => perRot.drawOffsetWest,
-                        4 => perRot.drawOffsetNorthEast,
-                        5 => perRot.drawOffsetSouthEast,
-                        6 => perRot.drawOffsetSouthWest,
-                        7 => perRot.drawOffsetNorthWest,
-                        _ => null
-                    };
-                }
-
-                if (perRotOffset.HasValue)
-                {
-                    DrawAtExactLoc(graphic, bodyDrawLoc + perRotOffset.Value, (Rot4)rot,
-                        vehicleDef, thing, overlayRotation);
-                }
+                var overlayAngle = angle + entry.rotation;
+                if (index < overlays.Count
+                    && overlays[index].data.graphicData is GraphicDataOverlayPerRot perRot
+                    && perRot.OffsetFor(orientation) is { } perRotOffset)
+                    DrawAtExactLoc(entry.graphic, loc + perRotOffset, rot, vehicleDef, data.vehicle, overlayAngle);
                 else
-                {
-                    graphic.DrawWorker(bodyDrawLoc, (Rot4)rot, vehicleDef, thing, overlayRotation);
-                }
-                idx++;
+                    entry.graphic.DrawWorker(loc, rot, vehicleDef, data.vehicle, overlayAngle);
+                index++;
             }
 
-            if (vehicleDef.GetSortedCompProperties<CompProperties_VehicleTurrets>() != null)
-            {
-                DrawGhostTurretTexturesMI.Invoke(null,
-                    new object[] { vehicleDef, baseLoc, rot, ghostCol });
-            }
-
+            DrawGhostTurretTextures(in data);
             return false;
         }
 
-        private static void DrawAtExactLoc(Graphic graphic, Vector3 loc, Rot4 rot, ThingDef def,
-            Thing thing, float extraRotation)
+        private static bool HasPerRot(List<GraphicOverlay> overlays)
+        {
+            for (var i = 0; i < overlays.Count; i++)
+                if (overlays[i].data.graphicData is GraphicDataOverlayPerRot) return true;
+            return false;
+        }
+
+        private static void DrawAtExactLoc(Graphic graphic, Vector3 loc, Rot4 rot, ThingDef def, Thing thing, float extraRotation)
         {
             var mesh = graphic.MeshAt(rot);
             var quat = Quaternion.AngleAxis(rot.AsAngle, Vector3.up);
