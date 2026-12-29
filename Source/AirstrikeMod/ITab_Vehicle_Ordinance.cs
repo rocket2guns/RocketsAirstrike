@@ -31,6 +31,7 @@ namespace AirstrikeMod
 
         private readonly Dictionary<ThingCategoryDef, List<RowData>> groupBuf =
             new Dictionary<ThingCategoryDef, List<RowData>>();
+        private readonly List<RowData> uncategorizedBuf = new List<RowData>();
         private readonly List<ThingCategoryDef> orderBuf = new List<ThingCategoryDef>();
         private readonly List<ThingDef> availableBuf = new List<ThingDef>();
 
@@ -111,7 +112,7 @@ namespace AirstrikeMod
             for (var c = 0; c < orderBuf.Count; c++)
             {
                 var category = orderBuf[c];
-                var rows = groupBuf[category];
+                var rows = category != null ? groupBuf[category] : uncategorizedBuf;
                 var visibleRows = 0;
                 var hasSelected = false;
                 for (var i = 0; i < rows.Count; i++)
@@ -173,7 +174,8 @@ namespace AirstrikeMod
 
         private void BuildGroups(CompAirstrikeBase comp)
         {
-            foreach (var list in groupBuf.Values) list.Clear();
+            foreach (var rows in groupBuf.Values) rows.Clear();
+            uncategorizedBuf.Clear();
             orderBuf.Clear();
             availableBuf.Clear();
             comp.GetAvailableOrdinance(availableBuf);
@@ -184,7 +186,8 @@ namespace AirstrikeMod
                 var category = thing.thingCategories is { Count: > 0 }
                     ? thing.thingCategories[0]
                     : null;
-                if (!groupBuf.TryGetValue(category, out var list))
+                var list = uncategorizedBuf;
+                if (category != null && !groupBuf.TryGetValue(category, out list))
                 {
                     list = new List<RowData>();
                     groupBuf[category] = list;

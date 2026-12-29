@@ -5,10 +5,19 @@ namespace AirstrikeMod
 {
     public class SortieTimeComponent : GameComponent
     {
-        public SortieTimeComponent(Game game) { }
+        public SortieTimeComponent(Game game)
+        {
+            BombingSpeedManager.Reset();
+        }
+
+        public override void ExposeData()
+        {
+            BombingSpeedManager.ExposeData();
+        }
 
         public override void GameComponentTick()
         {
+            BombingSpeedManager.PruneDestroyed();
             // pumps the vanilla record-tick path for pilots whose vehicle is in a sortie.
             foreach (var vehicle in BombingSpeedManager.Active)
             {

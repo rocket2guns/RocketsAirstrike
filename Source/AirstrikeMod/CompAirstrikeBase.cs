@@ -46,10 +46,6 @@ namespace AirstrikeMod
             return tex ?? def.uiIcon;
         }
 
-        public static bool BombTargetingActive;
-        public static Map BombTargetingMap;
-        public static float BombTargetingRadius;
-
         private const float ABSOLUTE_MAX_SCATTER = 16f;
         public const float XP_PER_MUNITION = 50f;
 

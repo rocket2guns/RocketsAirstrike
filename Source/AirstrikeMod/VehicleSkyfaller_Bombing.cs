@@ -944,7 +944,7 @@ namespace AirstrikeMod
             Scribe_Collections.Look(ref waypointIsDrop, nameof(waypointIsDrop), LookMode.Value);
             Scribe_Values.Look(ref tangentScale, nameof(tangentScale), 1f);
             Scribe_Values.Look(ref cornerLookaheadCells, nameof(cornerLookaheadCells), 6f);
-            Scribe_Values.Look(ref cornerMinSpeedFactor, nameof(cornerMinSpeedFactor), 0.55f);
+            Scribe_Values.Look(ref cornerMinSpeedFactor, nameof(cornerMinSpeedFactor), 0.5f);
             Scribe_Values.Look(ref traveled, nameof(traveled));
             Scribe_Collections.Look(ref bombFired, nameof(bombFired), LookMode.Value);
             Scribe_Values.Look(ref inPlaceMode, nameof(inPlaceMode));
