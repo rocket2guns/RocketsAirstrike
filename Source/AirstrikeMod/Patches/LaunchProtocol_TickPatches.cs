@@ -27,9 +27,7 @@ namespace AirstrikeMod.Patches
         }
     }
 
-    /// <summary>
-    /// Restores the vehicle's pre-launch rotation and clears the fast flag once landing finishes.
-    /// </summary>
+    /// <summary>Restores the vehicle's pre-launch rotation and clears the fast flag once landing finishes.</summary>
     [HarmonyPatch(typeof(VehicleSkyfaller_Arriving), nameof(VehicleSkyfaller_Arriving.FinalizeLanding))]
     public static class VehicleSkyfaller_Arriving_FinalizeLanding_Patch
     {

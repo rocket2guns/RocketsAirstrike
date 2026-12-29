@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using RimWorld;
@@ -17,6 +18,15 @@ namespace AirstrikeMod
 
         private ThingDef selectedOrdinance;
         private bool showAllOrdinance = true;
+
+        private GizmoBuffer _gizmoBuffer = new();
+        private Command_AirstrikeLaunch _launchCommand;
+        private Action _hoverDelegate;
+        private LaunchRestriction _hoverRestriction;
+        private DescKey _descKey;
+        private string _descText;
+        private ReasonKey _reasonKey;
+        private string _reasonText;
 
         private static readonly FieldInfo SubGraphicsField = typeof(Graphic_Collection)
             .GetField("subGraphics", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -46,11 +56,70 @@ namespace AirstrikeMod
         private static readonly (float minAbility, string labelKey, string hex)[] RatingBuckets =
         {
             (1.00f, "ROCKET_Rating_Excellent", "#4CFF4C"),
-            (0.75f, "ROCKET_Rating_Good",      "#2E9E2E"),
-            (0.50f, "ROCKET_Rating_Average",   "#E0E040"),
-            (0.25f, "ROCKET_Rating_Poor",      "#E08040"),
-            (0.00f, "ROCKET_Rating_VeryPoor",  "#E04040"),
+            (0.75f, "ROCKET_Rating_Good", "#2E9E2E"),
+            (0.50f, "ROCKET_Rating_Average", "#E0E040"),
+            (0.25f, "ROCKET_Rating_Poor", "#E08040"),
+            (0.00f, "ROCKET_Rating_VeryPoor", "#E04040"),
         };
+
+        private const int NO_RATING_BUCKET = -1;
+
+        private enum PilotBlock : byte
+        {
+            None,
+            NoPilots,
+            ZeroManipulation,
+            SkillRequired,
+        }
+
+        private enum ReasonKind : byte
+        {
+            None,
+            PilotSkill,
+            NeedShells,
+            NotEnoughFuel,
+        }
+
+        private readonly struct DescKey : IEquatable<DescKey>
+        {
+            private readonly LanguageKey _language;
+            private readonly bool _blocked;
+            private readonly int _bucket;
+
+            public DescKey(LanguageKey language, bool blocked, int bucket)
+            {
+                _language = language;
+                _blocked = blocked;
+                _bucket = bucket;
+            }
+
+            public bool Equals(DescKey other) =>
+                _language.Equals(other._language) && _blocked == other._blocked && _bucket == other._bucket;
+        }
+
+        private readonly struct ReasonKey : IEquatable<ReasonKey>
+        {
+            private readonly LanguageKey _language;
+            private readonly ReasonKind _kind;
+            private readonly int _required;
+            private readonly int _have;
+            private readonly ThingDef _def;
+            private readonly float _cost;
+
+            public ReasonKey(LanguageKey language, ReasonKind kind, int required, int have, ThingDef def, float cost)
+            {
+                _language = language;
+                _kind = kind;
+                _required = required;
+                _have = have;
+                _def = def;
+                _cost = cost;
+            }
+
+            public bool Equals(ReasonKey other) =>
+                _language.Equals(other._language) && _kind == other._kind && _required == other._required
+                && _have == other._have && _def == other._def && _cost.Equals(other._cost);
+        }
 
         public (Pawn pilot, float ability) BestPilotAndAbility()
         {
@@ -107,62 +176,118 @@ namespace AirstrikeMod
         {
             CursorLabel.Current = firstLine;
             var (rating, color) = TargetingRating();
-            var hex = ColorUtility.ToHtmlStringRGB(color);
-            CursorLabel.SecondLine =
-                $"{"ROCKET_TargetingAccuracy".Translate()}: <color=#{hex}>{rating}</color>";
+            CursorLabel.SecondLine = BuildAccuracyText(rating, color);
         }
 
         private const string SKILL_HIGHLIGHT_HEX = "#bb8f04";
 
-        protected string BuildRequiredSkillDescLine()
+        private static string BuildAccuracyText(string rating, Color color)
+        {
+            var heading = "ROCKET_TargetingAccuracy".Translate().RawText;
+            var hex = ColorUtility.ToHtmlStringRGB(color);
+            var size = Length(heading) + Length(hex) + Length(rating) + 32;
+            var sb = new SpanBuilder(size <= CharBuffer._512 ? stackalloc char[CharBuffer._512] : new char[size]);
+            sb.Append(heading);
+            sb.Append(": <color=#");
+            sb.Append(hex);
+            sb.Append('>');
+            sb.Append(rating);
+            sb.Append("</color>");
+            return sb.ToString();
+        }
+
+        private string BuildRequiredSkillText()
         {
             var skill = BaseProps.requiredSkill;
-            if (skill == null) return "";
-            var coloredSkill = $"<color={SKILL_HIGHLIGHT_HEX}>{skill.LabelCap}</color>";
-            return $"\n\n{"ROCKET_RequiredSkillLine".Translate(coloredSkill)}";
+            if (skill == null) return null;
+            var skillLabel = skill.LabelCap.RawText;
+            var size = Length(skillLabel) + 32;
+            var sb = new SpanBuilder(size <= CharBuffer._256 ? stackalloc char[CharBuffer._256] : new char[size]);
+            sb.Append("<color=");
+            sb.Append(SKILL_HIGHLIGHT_HEX);
+            sb.Append('>');
+            sb.Append(skillLabel);
+            sb.Append("</color>");
+            return "ROCKET_RequiredSkillLine".Translate(sb.ToString()).RawText;
         }
 
-        protected virtual string BuildTargetingAccuracyDescLine()
+        private string BuildDesc(bool blocked, int bucket)
         {
-            string rating;
-            Color color;
-            if (PilotsBlockLaunch(out _))
+            var strikeDesc = TranslateStrikeDesc();
+            var skillText = BuildRequiredSkillText();
+            string accuracyText = null;
+            if (ShowsTargetingAccuracy)
             {
-                rating = "ROCKET_Rating_None".Translate();
-                color = Color.red;
+                if (blocked)
+                {
+                    accuracyText = BuildAccuracyText("ROCKET_Rating_None".Translate(), Color.red);
+                }
+                else
+                {
+                    var (rating, color) = RatingFor(bucket);
+                    accuracyText = BuildAccuracyText(rating, color);
+                }
             }
-            else
+
+            var size = Length(strikeDesc) + Length(skillText) + Length(accuracyText) + 8;
+            var sb = new SpanBuilder(size <= CharBuffer._1024 ? stackalloc char[CharBuffer._1024] : new char[size]);
+            sb.Append(strikeDesc);
+            if (skillText != null)
             {
-                (rating, color) = TargetingRating();
+                sb.Append("\n\n");
+                sb.Append(skillText);
             }
-            var hex = ColorUtility.ToHtmlStringRGB(color);
-            return $"\n\n{"ROCKET_TargetingAccuracy".Translate()}: <color=#{hex}>{rating}</color>";
+            if (accuracyText != null)
+            {
+                sb.Append("\n\n");
+                sb.Append(accuracyText);
+            }
+            return sb.ToString();
         }
 
-        protected (string label, Color color) TargetingRating()
+        private static int Length(string text) => text?.Length ?? 0;
+
+        private string CachedDesc(PilotBlock pilotBlock)
+        {
+            var showsAccuracy = ShowsTargetingAccuracy;
+            var blocked = showsAccuracy && pilotBlock is not PilotBlock.None;
+            var bucket = showsAccuracy && !blocked ? RatingBucket() : NO_RATING_BUCKET;
+            var key = new DescKey(LanguageKey.Current, blocked, bucket);
+            if (_descText != null && key.Equals(_descKey)) return _descText;
+            _descKey = key;
+            _descText = BuildDesc(blocked, bucket);
+            return _descText;
+        }
+
+        /// <summary>Whether the gizmo description carries the targeting-accuracy line.</summary>
+        protected virtual bool ShowsTargetingAccuracy => true;
+
+        private int RatingBucket()
         {
             var ability = BestTargetingAbility();
             for (var i = 0; i < RatingBuckets.Length; i++)
             {
-                if (ability >= RatingBuckets[i].minAbility)
-                {
-                    var b = RatingBuckets[i];
-                    ColorUtility.TryParseHtmlString(b.hex, out var col);
-                    return (b.labelKey.Translate(), col);
-                }
+                if (ability >= RatingBuckets[i].minAbility) return i;
             }
-            return (RatingBuckets[RatingBuckets.Length - 1].labelKey.Translate(), Color.red);
+            return NO_RATING_BUCKET;
         }
 
-        protected bool PilotsBlockLaunch(out string reason)
+        private static (string label, Color color) RatingFor(int bucket)
         {
-            reason = null;
+            if (bucket < 0)
+                return (RatingBuckets[RatingBuckets.Length - 1].labelKey.Translate(), Color.red);
+            var b = RatingBuckets[bucket];
+            ColorUtility.TryParseHtmlString(b.hex, out var col);
+            return (b.labelKey.Translate(), col);
+        }
+
+        protected (string label, Color color) TargetingRating() => RatingFor(RatingBucket());
+
+        private PilotBlock EvaluatePilots(out int bestLevel)
+        {
+            bestLevel = -1;
             var pilots = Vehicle.PawnsByHandlingType[HandlingType.Movement];
-            if (pilots == null || pilots.Count == 0)
-            {
-                reason = "ROCKET_NoPilots".Translate();
-                return true;
-            }
+            if (pilots == null || pilots.Count == 0) return PilotBlock.NoPilots;
 
             var allZeroManip = true;
             for (var i = 0; i < pilots.Count; i++)
@@ -170,30 +295,40 @@ namespace AirstrikeMod
                 var manip = pilots[i].health?.capacities?.GetLevel(PawnCapacityDefOf.Manipulation) ?? 0f;
                 if (manip > 0f) { allZeroManip = false; break; }
             }
-            if (allZeroManip)
-            {
-                reason = "ROCKET_PilotZeroManipulation".Translate();
-                return true;
-            }
+            if (allZeroManip) return PilotBlock.ZeroManipulation;
 
             var skill = BaseProps.requiredSkill;
-            if (skill != null && BaseProps.requiredSkillLevel > 0)
+            if (skill == null || BaseProps.requiredSkillLevel <= 0) return PilotBlock.None;
+
+            for (var i = 0; i < pilots.Count; i++)
             {
-                var bestLevel = -1;
-                for (var i = 0; i < pilots.Count; i++)
-                {
-                    var record = pilots[i].skills?.GetSkill(skill);
-                    if (record == null || record.TotallyDisabled) continue;
-                    if (record.Level > bestLevel) bestLevel = record.Level;
-                }
-                if (bestLevel < BaseProps.requiredSkillLevel)
-                {
-                    reason = "ROCKET_PilotSkillRequired".Translate(
-                        BaseProps.requiredSkillLevel, skill.LabelCap, Mathf.Max(0, bestLevel));
-                    return true;
-                }
+                var record = pilots[i].skills?.GetSkill(skill);
+                if (record == null || record.TotallyDisabled) continue;
+                if (record.Level > bestLevel) bestLevel = record.Level;
             }
-            return false;
+            return bestLevel < BaseProps.requiredSkillLevel ? PilotBlock.SkillRequired : PilotBlock.None;
+        }
+
+        private string PilotBlockReason(PilotBlock pilotBlock, int bestLevel)
+        {
+            if (pilotBlock is PilotBlock.NoPilots) return "ROCKET_NoPilots".Translate();
+            if (pilotBlock is PilotBlock.ZeroManipulation) return "ROCKET_PilotZeroManipulation".Translate();
+            return CachedReason(ReasonKind.PilotSkill, BaseProps.requiredSkillLevel, bestLevel, null, 0f);
+        }
+
+        private string CachedReason(ReasonKind kind, int required, int have, ThingDef def, float cost)
+        {
+            var key = new ReasonKey(LanguageKey.Current, kind, required, have, def, cost);
+            if (_reasonText != null && key.Equals(_reasonKey)) return _reasonText;
+            _reasonKey = key;
+            _reasonText = kind switch
+            {
+                ReasonKind.PilotSkill => "ROCKET_PilotSkillRequired".Translate(
+                    required, BaseProps.requiredSkill.LabelCap, Mathf.Max(0, have)),
+                ReasonKind.NeedShells => "ROCKET_NeedShellsHave".Translate(required, def.label, have),
+                _ => "ROCKET_NotEnoughFuel".Translate(cost.ToString("0")),
+            };
+            return _reasonText;
         }
 
         public ThingDef SelectedOrdinance
@@ -208,13 +343,10 @@ namespace AirstrikeMod
             set => Primary.showAllOrdinance = value;
         }
 
-        /// <summary>
-        /// Effective ordinance list for the whole vehicle
-        /// </summary>
-        public IEnumerable<ThingDef> AvailableOrdinance()
+        /// <summary>Appends the vehicle-wide ordinance list, first-seen order, without duplicates.</summary>
+        public void GetAvailableOrdinance(List<ThingDef> results)
         {
             var comps = Vehicle.AllComps;
-            HashSet<ThingDef> seen = null;
             for (var i = 0; i < comps.Count; i++)
             {
                 if (comps[i] is not CompAirstrikeBase b) continue;
@@ -223,9 +355,8 @@ namespace AirstrikeMod
                 for (var j = 0; j < list.Count; j++)
                 {
                     var def = list[j];
-                    if (def == null) continue;
-                    seen ??= new HashSet<ThingDef>();
-                    if (seen.Add(def)) yield return def;
+                    if (def == null || results.Contains(def)) continue;
+                    results.Add(def);
                 }
             }
         }
@@ -258,31 +389,33 @@ namespace AirstrikeMod
         protected float ResolvedFuelCost => ComputeFuelCost(Vehicle.Map);
 
         protected abstract Gizmo BuildStrikeGizmo();
+        protected abstract string TranslateStrikeDesc();
         protected abstract void StartTargeting(Map destMap);
         protected abstract int RequiredShells { get; }
         protected abstract OrdinancePattern Pattern { get; }
 
-        /// <summary>
-        /// Strike modes that pick from the OrdinanceDef cargo list.
-        /// </summary>
+        /// <summary>Strike modes that pick from the OrdinanceDef cargo list.</summary>
         public virtual bool RequiresOrdinance => true;
 
         public override IEnumerable<Gizmo> CompGetGizmosExtra()
         {
+            if (_gizmoBuffer.Enumerating) _gizmoBuffer = new GizmoBuffer();
+            var gizmos = _gizmoBuffer;
+            gizmos.Clear();
             foreach (var g in base.CompGetGizmosExtra())
-                yield return g;
-            if (Vehicle.Faction != Faction.OfPlayer)
-                yield break;
+                gizmos.Add(g);
+            if (Vehicle.Faction != Faction.OfPlayer) return gizmos;
             if (!RequiresOrdinance)
             {
-                yield return BuildStrikeGizmo();
-                yield break;
+                gizmos.Add(BuildStrikeGizmo());
+                return gizmos;
             }
             var sel = SelectedOrdinance;
-            if (sel == null) yield break;
+            if (sel == null) return gizmos;
             var allowed = BaseProps.ordinance;
             if (allowed != null && allowed.Contains(sel))
-                yield return BuildStrikeGizmo();
+                gizmos.Add(BuildStrikeGizmo());
+            return gizmos;
         }
 
         protected float ComputeFuelCost(Map destMap, int passCount = 1)
@@ -296,7 +429,8 @@ namespace AirstrikeMod
             return launcher.FuelNeededToLaunchAtDist(destMap.Tile) * 2f + buzzCost * n;
         }
 
-        protected Gizmo BuildLaunchGizmo(string label, string desc, Texture2D topIcon,
+        /// <summary>Refreshes and returns this comp's single reused command; it runs every frame the vehicle is selected.</summary>
+        protected Gizmo BuildLaunchGizmo(string label, Texture2D topIcon,
             int requiredShells, Action onClick, bool useSingleVariantIcon = false,
             ThingDef ammoOverrideDef = null, int ammoOverrideCount = 0,
             Texture2D iconUnderlayOverride = null)
@@ -310,17 +444,19 @@ namespace AirstrikeMod
             var ordnanceMode = RequiresOrdinance;
             var countInCargo = ordnanceMode && sel != null ? CountInCargo(sel) : 0;
             var ammoInCargo = ammoOverrideDef != null ? CountInCargo(ammoOverrideDef) : 0;
+            var pilotBlock = EvaluatePilots(out var bestLevel);
 
-            var cmd = new Command_AirstrikeLaunch
-            {
-                defaultLabel = label,
-                defaultDesc = desc + BuildRequiredSkillDescLine() + BuildTargetingAccuracyDescLine(),
-                icon = topIcon,
-                iconUnderlay = iconUnderlayOverride ?? (useSingleVariantIcon
-                    ? GetSingleVariantIcon(sel)
-                    : sel?.uiIcon),
-                action = onClick,
-            };
+            var cmd = _launchCommand ??= new Command_AirstrikeLaunch();
+            cmd.defaultLabel = label;
+            cmd.defaultDesc = CachedDesc(pilotBlock);
+            cmd.icon = topIcon;
+            cmd.iconUnderlay = iconUnderlayOverride ?? (useSingleVariantIcon
+                ? GetSingleVariantIcon(sel)
+                : sel?.uiIcon);
+            cmd.action = onClick;
+            cmd.mouseOver = null;
+            cmd.Disabled = false;
+            cmd.disabledReason = null;
 
             if (launcherComp == null)
             {
@@ -328,51 +464,32 @@ namespace AirstrikeMod
                 return cmd;
             }
 
-            var restriction = launcherComp.launchProtocol?.LaunchProperties?.restriction;
-            if (Vehicle.Spawned && restriction != null)
-            {
-                cmd.mouseOver = () => restriction.DrawRestrictionsTargeter(
-                    Vehicle, Vehicle.Map, Vehicle.Position, Vehicle.Rotation);
-            }
+            _hoverRestriction = launcherComp.launchProtocol?.LaunchProperties?.restriction;
+            if (Vehicle.Spawned && _hoverRestriction != null)
+                cmd.mouseOver = _hoverDelegate ??= DrawHoverRestriction;
 
             if (!Vehicle.Drafted)
-            {
                 cmd.Disable("ROCKET_VehicleNotStarted".Translate());
-            }
-            else if (PilotsBlockLaunch(out var pilotReason))
-            {
-                cmd.Disable(pilotReason);
-            }
+            else if (pilotBlock is not PilotBlock.None)
+                cmd.Disable(PilotBlockReason(pilotBlock, bestLevel));
             else if (!launcherComp.CanLaunchWithCargoCapacity(out var launchReason))
-            {
                 cmd.Disable(launchReason);
-            }
-            else switch (ordnanceMode)
-            {
-                case true when sel == null:
-                    cmd.Disable("ROCKET_SelectOrdinanceFirst".Translate());
-                    break;
-                case true when countInCargo < requiredShells:
-                    cmd.Disable("ROCKET_NeedShellsHave".Translate(
-                        requiredShells, sel.label, countInCargo));
-                    break;
-                default:
-                {
-                    if (ammoOverrideDef != null && ammoInCargo < ammoOverrideCount)
-                    {
-                        cmd.Disable("ROCKET_NeedShellsHave".Translate(
-                            ammoOverrideCount, ammoOverrideDef.label, ammoInCargo));
-                    }
-                    else if (notEnoughFuel)
-                    {
-                        cmd.Disable("ROCKET_NotEnoughFuel".Translate(cost.ToString("0")));
-                    }
-
-                    break;
-                }
-            }
+            else if (ordnanceMode && sel == null)
+                cmd.Disable("ROCKET_SelectOrdinanceFirst".Translate());
+            else if (ordnanceMode && countInCargo < requiredShells)
+                cmd.Disable(CachedReason(ReasonKind.NeedShells, requiredShells, countInCargo, sel, 0f));
+            else if (ammoOverrideDef != null && ammoInCargo < ammoOverrideCount)
+                cmd.Disable(CachedReason(ReasonKind.NeedShells, ammoOverrideCount, ammoInCargo, ammoOverrideDef, 0f));
+            else if (notEnoughFuel)
+                cmd.Disable(CachedReason(ReasonKind.NotEnoughFuel, 0, 0, null, cost));
 
             return cmd;
+        }
+
+        private void DrawHoverRestriction()
+        {
+            _hoverRestriction?.DrawRestrictionsTargeter(
+                Vehicle, Vehicle.Map, Vehicle.Position, Vehicle.Rotation);
         }
 
         protected void PickDestinationMap(Action<Map> onPicked)
@@ -603,5 +720,43 @@ namespace AirstrikeMod
             Scribe_Defs.Look(ref selectedOrdinance, nameof(selectedOrdinance));
             Scribe_Values.Look(ref showAllOrdinance, nameof(showAllOrdinance), true);
         }
+    }
+
+    /// <summary>Reusable gizmo sequence that enumerates itself; a second enumeration started while one is open gets a private copy.</summary>
+    internal sealed class GizmoBuffer : IEnumerable<Gizmo>, IEnumerator<Gizmo>
+    {
+        private readonly List<Gizmo> _items = new();
+        private int _index;
+
+        public bool Enumerating { get; private set; }
+
+        public Gizmo Current => _items[_index];
+
+        object IEnumerator.Current => Current;
+
+        public void Clear() => _items.Clear();
+
+        public void Add(Gizmo gizmo) => _items.Add(gizmo);
+
+        public IEnumerator<Gizmo> GetEnumerator()
+        {
+            if (Enumerating) return new List<Gizmo>(_items).GetEnumerator();
+            Enumerating = true;
+            _index = -1;
+            return this;
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public bool MoveNext()
+        {
+            if (++_index < _items.Count) return true;
+            Enumerating = false;
+            return false;
+        }
+
+        public void Reset() => _index = -1;
+
+        public void Dispose() => Enumerating = false;
     }
 }

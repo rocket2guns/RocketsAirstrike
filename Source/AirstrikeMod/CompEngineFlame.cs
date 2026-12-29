@@ -73,21 +73,18 @@ namespace AirstrikeMod
             else
                 offsets = props.exhaustOffsetsEast;
             if (offsets == null || offsets.Count == 0) return;
-            var tilt = extraRotation;
-            if (rot == Rot8.West || rot == Rot8.NorthWest || rot == Rot8.SouthWest)
-                tilt = -tilt;
-
-            var baseAngle = rot.AsAngle + tilt;
+            var baseAngle = rot.AsAngle + extraRotation;
             var rotPos = Quaternion.Euler(0f, baseAngle, 0f);
             var rotQuad = Quaternion.Euler(0f, baseAngle + props.rotationDeg, 0f);
             var flameSize = props.flameSize;
             var pivot = props.pivot;
             var flicker = props.flicker;
-            var paused = Find.TickManager?.Paused ?? false;
+            var tickManager = Find.TickManager;
+            var paused = tickManager?.Paused ?? false;
             var jitterEnabled = flicker > 0f && !paused;
             var altitude = basePos.y + 0.05f;
 
-            var tick = Find.TickManager?.TicksGame ?? 0;
+            var tick = tickManager?.TicksGame ?? 0;
             if (tick > _lastDrawTick + 1) _rampStartTick = tick;
             _lastDrawTick = tick;
             var ramp = props.rampTicks > 0

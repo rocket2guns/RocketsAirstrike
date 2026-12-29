@@ -21,12 +21,13 @@ namespace AirstrikeMod
         {
             return BuildLaunchGizmo(
                 label: "ROCKET_SingleStrike".Translate(),
-                desc: "ROCKET_SingleStrikeDesc".Translate(),
                 topIcon: Icon,
                 requiredShells: RequiredShells,
                 onClick: _startDelegate ??= () => PickDestinationMap(StartTargeting),
                 useSingleVariantIcon: true);
         }
+
+        protected override string TranslateStrikeDesc() => "ROCKET_SingleStrikeDesc".Translate();
 
         protected override void StartTargeting(Map destMap)
         {

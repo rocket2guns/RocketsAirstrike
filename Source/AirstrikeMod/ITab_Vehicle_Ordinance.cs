@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using RimWorld;
@@ -26,13 +27,18 @@ namespace AirstrikeMod
         private Vector2 scrollPosition;
         private float scrollViewHeight;
 
-        // Collapse state lives on the tab instance
         private readonly Dictionary<string, bool> collapsed = new Dictionary<string, bool>();
 
-        // Scratch buffers reused across FillTab calls so we don't allocate every frame.
         private readonly Dictionary<ThingCategoryDef, List<RowData>> groupBuf =
             new Dictionary<ThingCategoryDef, List<RowData>>();
         private readonly List<ThingCategoryDef> orderBuf = new List<ThingCategoryDef>();
+        private readonly List<ThingDef> availableBuf = new List<ThingDef>();
+
+        private readonly Dictionary<ThingDef, CountLabel> rowLabels = new Dictionary<ThingDef, CountLabel>();
+        private readonly Dictionary<string, CountLabel> headerLabels = new Dictionary<string, CountLabel>();
+        private LanguageKey labelLanguage;
+
+        private static readonly Comparison<ThingCategoryDef> CategoryComparison = CompareCategories;
 
         public ITab_Vehicle_Ordinance()
         {
@@ -76,7 +82,7 @@ namespace AirstrikeMod
             DrawNoneRow(ref rowY, viewRect.width, comp);
             DrawCategorySections(ref rowY, viewRect.width, comp);
 
-            if (Event.current.type == EventType.Layout)
+            if (Event.current.type is EventType.Layout)
                 scrollViewHeight = rowY + 4f;
 
             Widgets.EndScrollView();
@@ -100,9 +106,11 @@ namespace AirstrikeMod
         {
             var hideEmpty = !comp.ShowAllOrdinance;
             BuildGroups(comp);
+            ResetLabelsOnLanguageChange();
 
-            foreach (var category in orderBuf)
+            for (var c = 0; c < orderBuf.Count; c++)
             {
+                var category = orderBuf[c];
                 var rows = groupBuf[category];
                 var visibleRows = 0;
                 var hasSelected = false;
@@ -122,18 +130,57 @@ namespace AirstrikeMod
                 {
                     var r = rows[i];
                     if (r.empty && hideEmpty && !r.isSelected) continue;
-                    DrawOrdinanceRow(ref y, width, comp, r.thing, r.count, r.isSelected, r.empty);
+                    DrawOrdinanceRow(ref y, width, comp, r.thing, RowLabel(r.thing, r.count), r.isSelected, r.empty);
                 }
             }
+        }
+
+        private void ResetLabelsOnLanguageChange()
+        {
+            var language = LanguageKey.Current;
+            if (language.Equals(labelLanguage)) return;
+            labelLanguage = language;
+            rowLabels.Clear();
+            headerLabels.Clear();
+        }
+
+        private string RowLabel(ThingDef thing, int count)
+        {
+            if (rowLabels.TryGetValue(thing, out var cached) && cached.count == count)
+                return cached.text;
+            var text = "ROCKET_OrdinanceCount".Translate(thing.LabelCap, count).Resolve();
+            rowLabels[thing] = new CountLabel { count = count, text = text };
+            return text;
+        }
+
+        private string HeaderLabel(ThingCategoryDef category, string key, int visibleCount)
+        {
+            if (headerLabels.TryGetValue(key, out var cached) && cached.count == visibleCount)
+                return cached.text;
+            var labelText = category != null
+                ? category.LabelCap.ToString()
+                : "ROCKET_Category_Uncategorized".Translate().ToString();
+            var size = (labelText?.Length ?? 0) + 16;
+            var sb = new SpanBuilder(size <= CharBuffer._256 ? stackalloc char[CharBuffer._256] : new char[size]);
+            sb.Append(labelText);
+            sb.Append(" (");
+            sb.Append(visibleCount);
+            sb.Append(')');
+            var text = sb.ToString();
+            headerLabels[key] = new CountLabel { count = visibleCount, text = text };
+            return text;
         }
 
         private void BuildGroups(CompAirstrikeBase comp)
         {
             foreach (var list in groupBuf.Values) list.Clear();
             orderBuf.Clear();
+            availableBuf.Clear();
+            comp.GetAvailableOrdinance(availableBuf);
 
-            foreach (var thing in comp.AvailableOrdinance())
+            for (var i = 0; i < availableBuf.Count; i++)
             {
+                var thing = availableBuf[i];
                 var category = thing.thingCategories is { Count: > 0 }
                     ? thing.thingCategories[0]
                     : null;
@@ -152,7 +199,7 @@ namespace AirstrikeMod
                     isSelected = comp.SelectedOrdinance == thing,
                 });
             }
-            orderBuf.Sort(CompareCategories);
+            orderBuf.Sort(CategoryComparison);
         }
 
         private static int CompareCategories(ThingCategoryDef a, ThingCategoryDef b)
@@ -187,10 +234,7 @@ namespace AirstrikeMod
 
             var labelX = chevronRect.xMax + 6f;
             var labelRect = new Rect(labelX, rect.y, rect.width - labelX - 6f, rect.height);
-            var labelText = category != null
-                ? category.LabelCap.ToString()
-                : "ROCKET_Category_Uncategorized".Translate().ToString();
-            var label = $"{labelText} ({visibleCount})";
+            var label = HeaderLabel(category, key, visibleCount);
             using (new TextBlock(GameFont.Small, TextAnchor.MiddleLeft))
             {
                 GUI.color = new Color(0.65f, 0.65f, 0.65f, 1f);
@@ -229,7 +273,7 @@ namespace AirstrikeMod
         }
 
         private static void DrawOrdinanceRow(ref float y, float width, CompAirstrikeBase comp,
-            ThingDef thing, int count, bool isSelected, bool disabled)
+            ThingDef thing, string label, bool isSelected, bool disabled)
         {
             var rect = new Rect(0f, y, width, ROW_HEIGHT);
 
@@ -248,8 +292,6 @@ namespace AirstrikeMod
 
             var labelX = iconRect.xMax + 6f;
             var labelRect = new Rect(labelX, y, width - labelX - 4f, ROW_HEIGHT);
-            var label = "ROCKET_OrdinanceCount".Translate(
-                thing.LabelCap, count).Resolve();
             using (new TextBlock(TextAnchor.MiddleLeft))
             {
                 GUI.color = disabled ? new Color(0.7f, 0.7f, 0.7f, 0.6f) : Color.white;
@@ -297,6 +339,12 @@ namespace AirstrikeMod
                 rowRect.y + (rowRect.height - RADIO_BOX_SIZE) * 0.5f,
                 RADIO_BOX_SIZE, RADIO_BOX_SIZE);
             GUI.DrawTexture(rect, isSelected ? Widgets.RadioButOnTex : RadioOffTex);
+        }
+
+        private struct CountLabel
+        {
+            public int count;
+            public string text;
         }
 
         private struct RowData

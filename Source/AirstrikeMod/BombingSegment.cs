@@ -4,9 +4,7 @@ using Verse;
 
 namespace AirstrikeMod
 {
-    /// <summary>
-    /// One pass of a (possibly chained) bombing sortie
-    /// </summary>
+    /// <summary>One pass of a (possibly chained) bombing sortie</summary>
     public class BombingSegment : IExposable
     {
         public List<IntVec3> bombCells;

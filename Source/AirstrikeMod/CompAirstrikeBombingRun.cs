@@ -24,11 +24,12 @@ namespace AirstrikeMod
         {
             return BuildLaunchGizmo(
                 label: "ROCKET_BombingRun".Translate(),
-                desc: "ROCKET_BombingRunDesc".Translate(Props.dropCount),
                 topIcon: Icon,
                 requiredShells: RequiredShells,
                 onClick: _startDelegate ??= () => PickDestinationMap(StartTargeting));
         }
+
+        protected override string TranslateStrikeDesc() => "ROCKET_BombingRunDesc".Translate(Props.dropCount);
 
         protected override void StartTargeting(Map destMap)
         {

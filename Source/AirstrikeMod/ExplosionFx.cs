@@ -3,13 +3,7 @@ using Verse;
 
 namespace AirstrikeMod
 {
-    /// <summary>
-    /// Mirrors Verse.Projectile_Explosive.Explode for code paths that drop a bomb
-    /// without ever instantiating a real projectile (our skyfaller-based airstrike
-    /// pipeline). Triggers explosionEffect, then routes everything else through the
-    /// projectile's ProjectileProperties so XML changes on the bullet def behave the
-    /// same way they would for a mortar shell.
-    /// </summary>
+    /// <summary>Mirrors Verse.Projectile_Explosive.Explode for bombs dropped without a real projectile, routing through its ProjectileProperties so XML changes on the bullet def behave as they would for a mortar shell.</summary>
     internal static class ExplosionFx
     {
         public static void Trigger(ThingDef projectileDef, ProjectileProperties pp,

@@ -21,13 +21,14 @@ namespace AirstrikeMod
         protected override int RequiredShells => 0;
         protected override OrdinancePattern Pattern => OrdinancePattern.Single;
 
-        protected override string BuildTargetingAccuracyDescLine() => "";
+        protected override bool ShowsTargetingAccuracy => false;
+
+        protected override string TranslateStrikeDesc() => "ROCKET_LocalFlightDesc".Translate();
 
         protected override Gizmo BuildStrikeGizmo()
         {
             return BuildLaunchGizmo(
                 label: "ROCKET_LocalFlight".Translate(),
-                desc: "ROCKET_LocalFlightDesc".Translate(),
                 topIcon: Icon,
                 requiredShells: 0,
                 onClick: _startDelegate ??= () => StartTargeting(Vehicle.Map));

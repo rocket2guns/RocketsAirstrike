@@ -24,14 +24,29 @@ namespace AirstrikeMod
         private static SettingsTab currentTab = SettingsTab.General;
         private static readonly List<TabRecord> tabBuf = new();
 
+        // Created on first draw: TabRecord and Listing_Standard load textures in their static constructors, which must not run from the mod constructor.
+        private static TabRecord generalTab;
+        private static TabRecord debugTab;
+        private static Listing_Standard listing;
+
+        private static LanguageKey fuelLabelLanguage;
+        private static float fuelLabelScale = float.NaN;
+        private static TaggedString fuelLabel;
+
         public override void DoSettingsWindowContents(Rect inRect)
         {
             const float tabBarHeight = 32f;
             var contentRect = new Rect(inRect.x, inRect.y + tabBarHeight, inRect.width, inRect.height - tabBarHeight);
 
+            generalTab ??= new TabRecord(null, () => currentTab = SettingsTab.General, false);
+            debugTab ??= new TabRecord(null, () => currentTab = SettingsTab.Debug, false);
+            generalTab.label = "ROCKET_TabGeneral".Translate();
+            generalTab.selected = currentTab is SettingsTab.General;
+            debugTab.label = "ROCKET_TabDebug".Translate();
+            debugTab.selected = currentTab is SettingsTab.Debug;
             tabBuf.Clear();
-            tabBuf.Add(new TabRecord("ROCKET_TabGeneral".Translate(), () => currentTab = SettingsTab.General, currentTab == SettingsTab.General));
-            tabBuf.Add(new TabRecord("ROCKET_TabDebug".Translate(), () => currentTab = SettingsTab.Debug, currentTab == SettingsTab.Debug));
+            tabBuf.Add(generalTab);
+            tabBuf.Add(debugTab);
 
             Widgets.DrawMenuSection(contentRect);
             TabDrawer.DrawTabs(contentRect, tabBuf);
@@ -40,18 +55,27 @@ namespace AirstrikeMod
             switch (currentTab)
             {
                 case SettingsTab.General: DrawGeneralTab(inner); break;
-                case SettingsTab.Debug:   DrawDebugTab(inner); break;
+                case SettingsTab.Debug: DrawDebugTab(inner); break;
             }
+        }
+
+        private static TaggedString FuelLabel()
+        {
+            var language = LanguageKey.Current;
+            if (Settings.fuelScale.Equals(fuelLabelScale) && language.Equals(fuelLabelLanguage)) return fuelLabel;
+            fuelLabelLanguage = language;
+            fuelLabelScale = Settings.fuelScale;
+            fuelLabel = "ROCKET_FuelScaleLabel".Translate((Settings.fuelScale * 100f).ToString("0"));
+            return fuelLabel;
         }
 
         private static void DrawGeneralTab(Rect rect)
         {
-            var listing = new Listing_Standard();
+            listing ??= new Listing_Standard();
             listing.Begin(rect);
             Text.Font = GameFont.Small;
 
-            listing.Label("ROCKET_FuelScaleLabel".Translate(
-                (Settings.fuelScale * 100f).ToString("0")));
+            listing.Label(FuelLabel());
             Settings.fuelScale = listing.Slider(Settings.fuelScale, 0f, 1f);
 
             listing.End();
@@ -59,7 +83,7 @@ namespace AirstrikeMod
 
         private static void DrawDebugTab(Rect rect)
         {
-            var listing = new Listing_Standard();
+            listing ??= new Listing_Standard();
             listing.Begin(rect);
             Text.Font = GameFont.Small;
 

@@ -56,7 +56,7 @@ namespace AirstrikeMod
             Widgets.DrawWindowBackground(windowRect);
 
             DrawIconBlock(windowRect, contentHeight);
-            DrawTextBlock(windowRect, contentHeight);
+            DrawTextBlock(windowRect, contentHeight, textBlockHeight);
         }
 
         private static Vector2 ComputeAnchor()
@@ -92,10 +92,7 @@ namespace AirstrikeMod
             }
         }
 
-        // Canonical RimWorld pattern (see GenMapUI.LabelDrawPosFor): WorldToScreenPoint
-        // returns Unity screen coords in PHYSICAL pixels (bottom-up). GUI uses
-        // top-down coords scaled by Prefs.UIScale. Without dividing by UIScale the
-        // offset compounds with the GUI scale on high-DPI displays.
+        // WorldToScreenPoint is bottom-up physical pixels while GUI is top-down and scaled by Prefs.UIScale (see GenMapUI.LabelDrawPosFor); without the divide the offset compounds on high-DPI displays.
         private static Vector2 WorldToGUI(Vector3 worldPos)
         {
             var v = (Vector2)Find.Camera.WorldToScreenPoint(worldPos) / Prefs.UIScale;
@@ -113,7 +110,7 @@ namespace AirstrikeMod
             Widgets.DrawTextureFitted(iconRect, Icon, 1f);
         }
 
-        private static void DrawTextBlock(Rect windowRect, float contentHeight)
+        private static void DrawTextBlock(Rect windowRect, float contentHeight, float blockHeight)
         {
             var prevFont = Text.Font;
             var prevAnchor = Text.Anchor;
@@ -124,11 +121,6 @@ namespace AirstrikeMod
             GUI.color = Color.white;
 
             var textX = windowRect.x + WINDOW_PAD + ICON_SIZE + ICON_TEXT_GAP;
-            var rows = 1
-                       + (string.IsNullOrEmpty(SecondLine) ? 0 : 1)
-                       + (string.IsNullOrEmpty(ThirdLine) ? 0 : 1)
-                       + (string.IsNullOrEmpty(FourthLine) ? 0 : 1);
-            var blockHeight = rows * ROW_HEIGHT;
             var ty = windowRect.y + WINDOW_PAD + (contentHeight - blockHeight) * 0.5f;
 
             Widgets.Label(new Rect(textX, ty, TEXT_WIDTH, ROW_HEIGHT), Current);

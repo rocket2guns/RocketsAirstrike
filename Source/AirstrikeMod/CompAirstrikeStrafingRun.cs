@@ -28,16 +28,21 @@ namespace AirstrikeMod
         protected override Gizmo BuildStrikeGizmo()
         {
             var ammoDef = Props.ammoDef;
-            var ammoLabel = ammoDef != null ? ammoDef.label : "ammo";
             return BuildLaunchGizmo(
                 label: "ROCKET_StrafingRun".Translate(),
-                desc: "ROCKET_StrafingRunDesc".Translate(RoundCount, AmmoCount, ammoLabel),
                 topIcon: Icon,
                 requiredShells: 0,
                 onClick: _startDelegate ??= () => PickDestinationMap(StartTargeting),
                 ammoOverrideDef: ammoDef,
                 ammoOverrideCount: AmmoCount,
                 iconUnderlayOverride: ammoDef?.uiIcon);
+        }
+
+        protected override string TranslateStrikeDesc()
+        {
+            var ammoDef = Props.ammoDef;
+            var ammoLabel = ammoDef != null ? ammoDef.label : "ammo";
+            return "ROCKET_StrafingRunDesc".Translate(RoundCount, AmmoCount, ammoLabel);
         }
 
         protected override void StartTargeting(Map destMap)

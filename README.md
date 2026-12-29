@@ -1,6 +1,6 @@
 # Rocket's Airstrike
 
-A RimWorld 1.6 mod for [Vehicle Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3014915404). Adds airstrike gizmos to flying vehicles: drop bombs on a point, carpet-bomb in a line, or strafe with cannons. The aircraft taxis, takes off, flies the strike, then returns and lands - same map or across the world.
+A RimWorld 1.6 and 1.7 mod for [Vehicle Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3014915404). Adds airstrike gizmos to flying vehicles: drop bombs on a point, carpet-bomb in a line, or strafe with cannons. The aircraft taxis, takes off, flies the strike, then returns and lands - same map or across the world.
 
 ## What you get in-game
 
@@ -38,13 +38,15 @@ If you have more than one map loaded, clicking a strike gizmo opens a menu to pi
 **Ships in this mod**
 
 - **Falcon** (`ROCKET_Falcon`) - jet aircraft, gated behind the Jet Aircraft research project (or Combat Vehicles when Vanilla Vehicles Expanded is loaded). Precision, Bombing Run, and Strafing Run.
+- **Spirit** (`ROCKET_Spirit`) - stealth aircraft, gated behind the Stealth Aircraft research project. Precision and Bombing Run. Like the Falcon, it needs a prepared runway to launch.
+- **Apache** (`ROCKET_Apache`) - rotorcraft, gated behind the Jet Aircraft research project. Strafing Run, plus **Local Flight**: lift off, fly to a chosen cell on the same map, and land facing a chosen direction. It hovers up and down in place instead of using a runway.
 
 **Mod-gated compatibility patches** (no-op if the host mod isn't loaded)
 
 - **Vanilla Vehicles Expanded**: adds Precision + Strafing Run to the **Warbird**.
 - **LTS Ammunition (Simple Ammo Pack)**: swaps the Falcon's strafing ammo from steel to `AmmoIndustrial`.
 
-You can hand-edit `1.6/Patches/Vehicle_Patches.xml` to add the gizmos to any other aerial vehicle.
+You can hand-edit `1.7/Patches/Vehicle_Patches.xml` to add the gizmos to any other aerial vehicle.
 
 ## New items
 
@@ -168,7 +170,9 @@ If you rename or remove a `CompProperties_Airstrike*` from a vehicle after a sav
 
 ```
 About/                          Mod metadata; depends on VF + Harmony.
-1.6/
+LoadFolders.xml                 Maps each game version to its folder.
+1.6/                            Frozen 1.6 release (net48 DLL and its defs); no longer built from source.
+1.7/                            Current release.
   Defs/
     OrdinanceDefs.xml           Per-shell explosion-customisation defs.
     Skyfallers.xml              ROCKET_BombingPass + ROCKET_FallingBomb.
@@ -178,7 +182,7 @@ About/                          Mod metadata; depends on VF + Harmony.
     ResearchDefs/               ROCKET_JetAircraft, ROCKET_StealthAircraft.
     ThingCategoryDefs/          Bombs category.
     ThingDefs_Items/            HE / Incendiary / Antigrain bombs.
-    VehicleDefs/Falcon/         ROCKET_Falcon + buildable.
+    VehicleDefs/                Falcon, Spirit and Apache, each with its buildable.
   Patches/
     Vehicle_Patches.xml         VVE Warbird & Falcon upgrades (mod-gated).
     LTS_Ammunition_Patch.xml    LTS Ammunition compat (mod-gated).
@@ -191,12 +195,12 @@ Sounds/                         WAV files referenced by SoundDefs.
 
 ## Building from source
 
-1. Open `Source/AirstrikeMod/AirstrikeMod.csproj` in Rider or Visual Studio.
-2. The csproj points at RimWorld and Vehicle Framework DLLs via `<RimWorldDir>` and `<VehicleFrameworkDir>` properties at the top - edit those if your installs aren't at the default Steam locations.
-3. Build. Output goes to `Source/Assemblies/AirstrikeMod.dll`.
-4. Copy the DLL to `1.6/Assemblies/` for release.
+1. Open `Source/AirstrikeMod/AirstrikeMod.csproj` in Rider or Visual Studio. Requires the .NET 10 SDK.
+2. Game and Harmony references restore from NuGet (`Krafs.Rimworld.Ref`, `Lib.Harmony.Ref`).
+3. Vehicle Framework is referenced from its Steam Workshop folder. If yours is elsewhere, pass `-p:VehicleFrameworkDir=<path to its 1.7\Assemblies>`.
+4. Build. Output goes to `1.7/Assemblies/`.
 
-Target framework `net48`, language version `latest`.
+Target framework `net10.0` (RimWorld 1.7), language version `latest`. The source no longer builds for 1.6; the `1.6` folder is kept as shipped.
 
 ## Dependencies
 

@@ -385,6 +385,7 @@
 						<horizontal>
 							<maxTicks>450</maxTicks>
 							<flipHorizontal>West</flipHorizontal>
+							<flipRotation>West</flipRotation>
 							<lockShadowZ>true</lockShadowZ>
 							<restriction Class="AirstrikeMod.LaunchRestriction_PreparedRunway">
 								<width>(-4, 36)</width>
@@ -461,6 +462,7 @@
 						<horizontal>
 							<maxTicks>600</maxTicks>
 							<flipHorizontal>West</flipHorizontal>
+							<flipRotation>West</flipRotation>
 							<lockShadowZ>true</lockShadowZ>
 							<restriction Class="AirstrikeMod.LaunchRestriction_PreparedRunway">
 								<width>(-38, 2)</width>

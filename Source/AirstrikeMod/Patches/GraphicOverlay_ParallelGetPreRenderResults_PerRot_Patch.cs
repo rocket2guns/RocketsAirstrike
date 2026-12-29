@@ -21,19 +21,8 @@ namespace AirstrikeMod.Patches
             if (!offset.HasValue) return;
 
             var v = offset.Value;
-            var effectiveRotation = transformData.rotation;
-
-            if (transformData.orientation.AsInt == 3
-                && __instance.Vehicle?.VehicleDef?.graphicData?.Graphic is Graphic_Rgb bodyG
-                && bodyG.WestFlipped && !bodyG.EastRotated)
-            {
-                effectiveRotation = -effectiveRotation;
-            }
-
-            if (effectiveRotation != 0f)
-            {
-                v = Quaternion.AngleAxis(effectiveRotation, Vector3.up) * v;
-            }
+            if (transformData.rotation != 0f)
+                v = Quaternion.AngleAxis(transformData.rotation, Vector3.up) * v;
             var pos = transformData.position + v;
             pos.y = __result.position.y;
             __result.position = pos;

@@ -12,15 +12,10 @@ using Verse.Sound;
 
 namespace AirstrikeMod
 {
-    // In-map bombing skyfaller. Lerps the vehicle from startCell to endCell over
-    // totalTicks, drops ordnance at each bombCells entry as the moving position crosses
-    // it, then either advances to the next chained segment (with a brief off-map gap)
-    // or routes through ExitMap (same-map: spawn arriving skyfaller; cross-map: build a
-    // return AerialVehicleInFlight back to originMapParent).
+    /// <summary>In-map bombing pass: flies the line or spline, drops ordnance as it crosses each cell, then chains the next segment or exits via ExitMap.</summary>
     public class VehicleSkyfaller_Bombing : VehicleSkyfaller
     {
-        // Ticks the vehicle is invisible between chained passes (suppress DrawAt +
-        // shadow). Reads as "the plane circled around" without needing turn animation.
+        // Invisible gap between chained passes reads as "the plane circled around" without a turn animation.
         private const int GAP_TICKS_BETWEEN_PASSES = 60;
 
         public IntVec3 startCell;
@@ -96,51 +91,49 @@ namespace AirstrikeMod
 
         protected float Progress => Mathf.Clamp01(progress);
 
-        /// <summary>
-        /// Lerped along startCell -> endCell at ground altitude. Used for the shadow and
-        /// the bomb-trip cross product.
-        /// </summary>
-        private Vector3 GroundPos
+        /// <summary>Ground-altitude flight position: spline sample at the travelled arc length, or the startCell -> endCell lerp without a spline.</summary>
+        private Vector3 GroundPos => TrySampleSpline(out var pos, out _) ? pos : LinearGroundPos;
+
+        private Vector3 LinearGroundPos => Vector3.Lerp(startCell.ToVector3Shifted(),
+            endCell.ToVector3Shifted(), Progress);
+
+        public override Vector3 DrawPos => AirPos(GroundPos);
+
+        private Vector3 AirPos(Vector3 ground)
         {
-            get
-            {
-                if (waypoints is { Count: >= 2 })
-                {
-                    EnsureSplineBuilt();
-                    SampleSplineAtDistance(Mathf.Clamp(traveled, 0f, _totalLength),
-                        out var pos, out _);
-                    return pos;
-                }
-                return Vector3.Lerp(startCell.ToVector3Shifted(),
-                    endCell.ToVector3Shifted(), Progress);
-            }
+            ground.y = AltitudeLayer.Skyfaller.AltitudeFor();
+            ground.z += visualAltitude;
+            return ground;
         }
 
-        public override Vector3 DrawPos
+        private bool TrySampleSpline(out Vector3 pos, out Vector3 tangent)
         {
-            get
+            if (waypoints is not { Count: >= 2 })
             {
-                var pos = GroundPos;
-                pos.y = AltitudeLayer.Skyfaller.AltitudeFor();
-                pos.z += visualAltitude;
-                return pos;
+                pos = default;
+                tangent = default;
+                return false;
             }
+            EnsureSplineBuilt();
+            SampleSplineAtDistance(Mathf.Clamp(traveled, 0f, _totalLength), out pos, out tangent);
+            return true;
         }
 
         protected override void DrawAt(Vector3 drawLoc, bool flip = false)
         {
             if (gapTicksRemaining > 0) return;
 
-            var pos = DrawPos;
+            var sampled = TrySampleSpline(out var ground, out var splineTangent);
+            if (!sampled) ground = LinearGroundPos;
+            var pos = AirPos(ground);
             var extraRotation = 0f;
             float spriteHeadingDeg;
             if (waypoints != null)
             {
-                var tan = ComputeFlightTangent();
+                var tan = sampled ? SplineOrLinearTangent(splineTangent) : ComputeFlightTangent();
                 var screenCwDeg = -Mathf.Atan2(tan.z, tan.x) * Mathf.Rad2Deg;
                 spriteHeadingDeg = screenCwDeg + 90f;
-                SnapRotationToHeading(screenCwDeg, VehicleNegatesWestResidual(),
-                    out var rot, out var residual);
+                SnapRotationToHeading(screenCwDeg, out var rot, out var residual);
                 Rotation = rot;
                 extraRotation = residual;
             }
@@ -149,7 +142,7 @@ namespace AirstrikeMod
                 spriteHeadingDeg = Rotation.AsAngle;
             }
             vehicle.DrawAt(in pos, Rotation, extraRotation);
-            DrawShadow(spriteHeadingDeg);
+            DrawShadow(ground, spriteHeadingDeg);
             if (!_engineFlameLookedUp)
             {
                 _engineFlame = vehicle?.GetComp<CompEngineFlame>();
@@ -181,13 +174,13 @@ namespace AirstrikeMod
             }
         }
 
-        private void DrawShadow(float headingDeg)
+        private void DrawShadow(Vector3 ground, float headingDeg)
         {
             if (cachedShadowMaterial == null && !string.IsNullOrEmpty(def.skyfaller.shadow))
                 cachedShadowMaterial = MaterialPool.MatFrom(def.skyfaller.shadow, ShaderDatabase.Transparent);
             if (cachedShadowMaterial == null) return;
             var size = vehicle.VehicleGraphic?.data?.drawSize ?? def.skyfaller.shadowSize;
-            AirstrikeShadow.Draw(GroundPos, size, headingDeg, visualAltitude, cachedShadowMaterial);
+            AirstrikeShadow.Draw(ground, size, headingDeg, visualAltitude, cachedShadowMaterial);
         }
 
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
@@ -232,7 +225,7 @@ namespace AirstrikeMod
             {
                 EnsureDropTracker();
                 var currentCell = GroundPos.ToIntVec3();
-                var lead = pattern == OrdinancePattern.Strafing ? leadCells : 0;
+                var lead = pattern is OrdinancePattern.Strafing ? leadCells : 0;
                 var n = bombCells.Count;
                 for (var i = 0; i < n; i++)
                 {
@@ -246,7 +239,6 @@ namespace AirstrikeMod
             }
             if (progress >= 1f)
             {
-                // If more chained passes remain, start the gap; otherwise leave the map.
                 if (segments != null && segmentIdx + 1 < segments.Count)
                     gapTicksRemaining = GAP_TICKS_BETWEEN_PASSES;
                 else
@@ -262,7 +254,6 @@ namespace AirstrikeMod
             var next = segments[segmentIdx];
             if (next?.bombCells == null || next.bombCells.Count == 0)
             {
-                // Defensive: empty segment, skip past it (or exit if it was the last).
                 if (segmentIdx + 1 < segments.Count) gapTicksRemaining = 1;
                 else ExitMap();
                 return;
@@ -367,13 +358,7 @@ namespace AirstrikeMod
             }
         }
 
-        /*
-        Okay buckle up. Here we walk segments in sync with the waypoint layout (prefix 1 for entry, 2 for
-        in-place anchor+forward). Single-drop segments map to 1 waypoint; multi-drop
-        line segments map to 2 waypoints (first + last drop), with intermediates
-        placed by arc-length fraction across the (geometrically straight) section
-        between those two waypoints.
-         */
+        // Segments walk in sync with the waypoint layout (prefix 1 for entry, 2 for in-place anchor+forward): single drops map to 1 waypoint, lines to 2 (first + last) with intermediates placed by arc-length fraction along the straight section between them.
         private void BuildDrops()
         {
             _dropCells = new List<IntVec3>();
@@ -484,21 +469,19 @@ namespace AirstrikeMod
             return h00 * p0 + h10 * m0 + h01 * p1 + h11 * m1;
         }
 
-        // Tangent rule: drops belonging to a multi-cell line segment get the segment's
-        // line direction (so the curve enters/exits the line colinearly; line interior
-        // becomes geometrically straight). Everything else (entry/exit, single drops,
-        // in-place anchor + forward/behind nodes) uses centered finite difference on
-        // neighbor positions. Magnitude = average chord of incident edges, scaled by
-        // tangentScale. Endpoints mirror one neighbor for the missing side.
+        private const int TANGENT_SCRATCH = 64;
+
+        // Line-segment drops take the line direction (curve enters/exits colinearly, interior stays straight); everything else uses a centered finite difference, endpoints mirroring one neighbor. Magnitude = average incident chord * tangentScale.
         private void ComputeWaypointTangents()
         {
             var n = waypoints.Count;
             _waypointTangents = new List<Vector3>(n);
-            var positions = new Vector3[n];
+            Span<Vector3> positions = n <= TANGENT_SCRATCH ? stackalloc Vector3[TANGENT_SCRATCH] : new Vector3[n];
             for (var i = 0; i < n; i++) positions[i] = waypoints[i].ToVector3Shifted();
 
-            var forcedDir = new Vector3[n];
-            var forced = new bool[n];
+            Span<Vector3> forcedDir = n <= TANGENT_SCRATCH ? stackalloc Vector3[TANGENT_SCRATCH] : new Vector3[n];
+            Span<bool> forced = n <= TANGENT_SCRATCH ? stackalloc bool[TANGENT_SCRATCH] : new bool[n];
+            forced.Clear();
             AssignLineForcedDirections(forcedDir, forced);
 
             for (var i = 0; i < n; i++)
@@ -528,11 +511,8 @@ namespace AirstrikeMod
             }
         }
 
-        // Walks segments in sync with the waypoint layout (prefix 1 for entry, 2 for
-        // in-place anchor+forward). Multi-drop line segments contribute 2 waypoints
-        // (first + last drop); both get forced line direction. Single-drop segments
-        // contribute 1 waypoint with no forced direction (neighbor geometry decides).
-        private void AssignLineForcedDirections(Vector3[] forcedDir, bool[] forced)
+        // Same waypoint walk as BuildDrops: both waypoints of a line segment get its forced direction, single drops none (neighbor geometry decides).
+        private void AssignLineForcedDirections(Span<Vector3> forcedDir, Span<bool> forced)
         {
             if (segments == null) return;
             var idx = inPlaceMode ? 2 : 1;
@@ -600,19 +580,13 @@ namespace AirstrikeMod
             if (tangent.sqrMagnitude < 0.0001f) tangent = Vector3.right;
         }
 
-        private bool VehicleNegatesWestResidual()
-        {
-            if (vehicle?.VehicleDef?.graphicData?.Graphic is not Graphic_Rgb g) return false;
-            return g.WestFlipped && !g.EastRotated;
-        }
-
-        private static void SnapRotationToHeading(float screenCwDeg, bool negateWestResidual,
-            out Rot4 rot, out float residualDeg)
+        /// <summary>Vehicle Framework 1.7 applies the caller rotation after its west-flip adjustment, so the residual is the same sign for every facing.</summary>
+        private static void SnapRotationToHeading(float screenCwDeg, out Rot4 rot, out float residualDeg)
         {
             var d = screenCwDeg;
             while (d > 180f) d -= 360f;
             while (d <= -180f) d += 360f;
-            if (d >= -45f && d < 45f) { rot = Rot4.East;  residualDeg = d; }
+            if (d >= -45f && d < 45f) { rot = Rot4.East; residualDeg = d; }
             else if (d >= 45f && d < 135f) { rot = Rot4.South; residualDeg = d - 90f; }
             else if (d >= -135f && d < -45f) { rot = Rot4.North; residualDeg = d + 90f; }
             else
@@ -621,7 +595,7 @@ namespace AirstrikeMod
                 var diff = d - 180f;
                 while (diff > 180f) diff -= 360f;
                 while (diff <= -180f) diff += 360f;
-                residualDeg = negateWestResidual ? -diff : diff;
+                residualDeg = diff;
             }
         }
 
@@ -653,7 +627,7 @@ namespace AirstrikeMod
 
         private void FireAtCell(IntVec3 cell)
         {
-            if (pattern == OrdinancePattern.Strafing)
+            if (pattern is OrdinancePattern.Strafing)
             {
                 FireStrafingBullet(cell);
                 return;
@@ -724,9 +698,7 @@ namespace AirstrikeMod
             if (!cell.InBounds(Map)) return;
 
             GrantStrafingSortieXP();
-            // Run-width perp randomization is per-round (per fire cell), not per bullet:
-            // the rectangle's cells were generated axis-only so this is what gives the
-            // cell its perpendicular scatter across the width.
+            // Perp randomization is per round, not per bullet: the fire cells are axis-only, so this is what spreads them across the run width.
             var roundCell = ApplyRunWidthPerp(cell);
             var bullets = Math.Max(1, strafingBulletsPerRound);
             for (var i = 0; i < bullets; i++)
@@ -757,9 +729,7 @@ namespace AirstrikeMod
             strafingFireSound?.PlayOneShot(new TargetInfo(cell, Map));
         }
 
-        // Reservoir-sample a standing pawn within spreadCells of roundCell. Falls back
-        // to bulletCell when no pawn is nearby so empty parts of the rectangle still
-        // receive visual rounds.
+        // Reservoir-samples a pawn within spreadCells of roundCell; falls back to bulletCell so empty parts of the rectangle still receive visual rounds.
         private LocalTargetInfo PickIntendedTarget(IntVec3 roundCell, IntVec3 bulletCell)
         {
             var radius = Math.Max(0, strafingSpreadCells);
@@ -795,10 +765,7 @@ namespace AirstrikeMod
             return new IntVec3(target.x - dx * offset, target.y, target.z - dz * offset);
         }
 
-        // Spline mode: local tangent at the plane's current arc length. Legacy mode:
-        // start->end vector. Used by ComputeFireOrigin and ApplyRunWidthPerp so that in
-        // chained spline strafing, bullet origin and width-spread orient to the current
-        // segment's heading rather than the overall polyline's start->end.
+        // Spline mode uses the local tangent so chained strafing orients bullet origin and width-spread to the current segment, not the polyline's start->end.
         private Vector3 ComputeFlightTangent()
         {
             if (waypoints != null && _splinePositions != null && _splinePositions.Count >= 2)
@@ -807,6 +774,19 @@ namespace AirstrikeMod
                     out _, out var tan);
                 if (tan.sqrMagnitude > 0.0001f) return tan.normalized;
             }
+            return LinearFlightTangent();
+        }
+
+        /// <summary>ComputeFlightTangent for a tangent already sampled at the current arc length.</summary>
+        private Vector3 SplineOrLinearTangent(Vector3 sampledTangent)
+        {
+            if (_splinePositions is { Count: >= 2 } && sampledTangent.sqrMagnitude > 0.0001f)
+                return sampledTangent.normalized;
+            return LinearFlightTangent();
+        }
+
+        private Vector3 LinearFlightTangent()
+        {
             var dx = endCell.x - startCell.x;
             var dz = endCell.z - startCell.z;
             if (dx == 0 && dz == 0) return new Vector3(1f, 0f, 0f);
@@ -817,7 +797,6 @@ namespace AirstrikeMod
         {
             if (strafingRunWidth <= 1) return cell;
             var flight = ComputeFlightTangent();
-            // 90deg CCW rotation in (x,z) plane.
             var perpX = -flight.z;
             var perpZ = flight.x;
             var halfW_low = strafingRunWidth / 2;
@@ -838,9 +817,7 @@ namespace AirstrikeMod
             return offset.InBounds(Map) ? offset : cell;
         }
 
-        /// <summary>
-        /// Defensive fallback when the falling-bomb visual can't be set up.
-        /// </summary>
+        /// <summary>Defensive fallback when the falling-bomb visual can't be set up.</summary>
         private void DetonateInline(IntVec3 cell)
         {
             ExplosionFx.Trigger(ordinance?.projectileWhenLoaded,
@@ -848,9 +825,7 @@ namespace AirstrikeMod
                 cell, Map, vehicle);
         }
 
-        /// <summary>
-        /// Linear distance distribution biases toward the target.
-        /// </summary>
+        /// <summary>Linear distance distribution biases toward the target.</summary>
         private IntVec3 ApplyScatter(IntVec3 cell)
         {
             if (scatter <= 0f) return cell;
@@ -879,7 +854,6 @@ namespace AirstrikeMod
             ExitMapSameMap(map);
         }
 
-        // Same-map: spawn a VehicleSkyfaller_Arriving directly. No return world-flight.
         private void ExitMapSameMap(Map map)
         {
             ThingDef arrivingDef;
@@ -916,7 +890,6 @@ namespace AirstrikeMod
             vehicle.EventRegistry[VehicleEventDefOf.AerialVehicleLanding].ExecuteEvents();
         }
 
-        // Cross-map: build a fresh AerialVehicleInFlight bound for the origin tile.
         private void ExitMapToWorldFlight(Map map)
         {
             if (originMapParent == null)
@@ -979,7 +952,7 @@ namespace AirstrikeMod
         }
     }
 
-    // Caravan fallback if the destination map disappears between launch and arrival.
+    /// <summary>Caravan fallback if the destination map disappears between launch and arrival.</summary>
     internal class ArrivalAction_LandInMap_NoOp : VehicleArrivalAction
     {
         public override bool DestroyOnArrival => true;

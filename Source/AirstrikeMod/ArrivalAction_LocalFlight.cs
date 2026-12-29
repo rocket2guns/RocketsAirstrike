@@ -123,8 +123,7 @@ namespace AirstrikeMod
             return true;
         }
 
-        // 4-point spline: endpoint tangents mirror the missing neighbor in ComputeWaypointTangents,
-        // so takeoff/landing direction emerges from the +N*fwd / -N*fwd anchors.
+        // 4-point spline: endpoint tangents mirror the missing neighbor, so takeoff/landing direction emerges from the +N*fwd / -N*fwd anchors.
         private void BuildPolyline(out List<IntVec3> waypoints, out List<bool> waypointIsDrop)
         {
             var n = Mathf.Max(1, hoverApproachCells);

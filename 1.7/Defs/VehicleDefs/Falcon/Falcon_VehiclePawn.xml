@@ -412,6 +412,7 @@
 						<horizontal>
 							<maxTicks>450</maxTicks>
 							<flipHorizontal>West</flipHorizontal>
+							<flipRotation>West</flipRotation>
 							<lockShadowZ>true</lockShadowZ>
 							<restriction Class="Vehicles.LaunchRestriction_Runway">
 								<width>(-4, 36)</width>
@@ -488,6 +489,7 @@
 						<horizontal>
 							<maxTicks>600</maxTicks>
 							<flipHorizontal>West</flipHorizontal>
+							<flipRotation>West</flipRotation>
 							<lockShadowZ>true</lockShadowZ>
 							<restriction Class="Vehicles.LaunchRestriction_Runway">
 								<width>(36,-4)</width>

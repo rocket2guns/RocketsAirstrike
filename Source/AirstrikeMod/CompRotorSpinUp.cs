@@ -13,8 +13,7 @@ namespace AirstrikeMod
 
         public float TargetRate => Props.targetRotationRate;
 
-        // Per-tick rate / TickRateMultiplier keeps per-real-time rotation constant,
-        // so fast-forward doesn't alias to a fixed multiple of rotor symmetry.
+        // Dividing by TickRateMultiplier keeps per-real-time rotation constant, so fast-forward doesn't alias to a multiple of rotor symmetry.
         public static float ScaleForGameSpeed(float baseRate)
         {
             var mult = Find.TickManager?.TickRateMultiplier ?? 1f;
@@ -47,8 +46,7 @@ namespace AirstrikeMod
             _wasSpinning = spinning;
         }
 
-        // VF's Transform.rotation accumulates and is never reset; snap to 0 once on
-        // spin-down so asymmetric overlays (e.g. Apache mast) rest in their default pose.
+        // VF's Transform.rotation accumulates and is never reset; snapping to 0 on spin-down rests asymmetric overlays (e.g. Apache mast) in their default pose.
         private void LockRotorsToDefault()
         {
             var overlays = Vehicle?.DrawTracker?.overlayRenderer?.AllOverlaysListForReading;

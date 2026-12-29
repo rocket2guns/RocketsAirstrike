@@ -9,7 +9,6 @@ using Verse.Sound;
 
 namespace AirstrikeMod
 {
-    // Single-cell targeter for Single Strike
     public class SingleStrikeTargeter : BaseTargeter
     {
         public static SingleStrikeTargeter Instance { get; private set; }
@@ -61,7 +60,7 @@ namespace AirstrikeMod
 
         public override void ProcessInputEvents()
         {
-            if (Event.current.type == EventType.MouseDown && Event.current.button == 0)
+            if (Event.current.type is EventType.MouseDown && Event.current.button == 0)
             {
                 var cursorCell = UI.MouseCell();
                 if (action != null && cursorCell.InBounds(map) && IsValidPlacement(cursorCell))
@@ -88,10 +87,8 @@ namespace AirstrikeMod
                 Event.current.Use();
             }
 
-            // Right-click commits the locked chain if any targets have been placed,
-            // otherwise cancels the targeter (matches ESC). Locked targets are never
-            // discarded by right-click.
-            if (Event.current.type == EventType.MouseDown && Event.current.button == 1)
+            // Right-click commits the locked chain if any targets have been placed, otherwise cancels.
+            if (Event.current.type is EventType.MouseDown && Event.current.button == 1)
             {
                 if (lockedTargets.Count > 0)
                 {

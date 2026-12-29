@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using RimWorld.Planet;
@@ -8,11 +9,7 @@ using Verse;
 
 namespace AirstrikeMod
 {
-    // For same-map strikes the world-flight leg is degenerate (origin == destination
-    // tile); ClearAndDestroy MUST run synchronously, otherwise MoveForward calls
-    // InitializeNextFlight on an empty FlightPath and SetSpeed reads First[0],
-    // throwing IndexOutOfRange. For cross-map the flight is real but the same path
-    // works once Arrived has consumed the last node.
+    // ClearAndDestroy MUST run synchronously in Arrived: a same-map strike's world leg is degenerate, and MoveForward would otherwise InitializeNextFlight on an empty FlightPath and throw IndexOutOfRange in SetSpeed.
     public class ArrivalAction_BombMap : VehicleArrivalAction, IHoverArrival
     {
         protected MapParent mapParent;
@@ -35,8 +32,6 @@ namespace AirstrikeMod
         float IHoverArrival.FlyAltitude => flyAltitude;
         bool IHoverArrival.SpawnNextSkyfaller(Map map) => SpawnBombingSkyfaller(map);
 
-        // Strafing-only: when set, the skyfaller fires Projectile.Launch(...) from its
-        // DrawPos toward each bombCell, with firing leading the plane by strafingLeadCells.
         protected ThingDef strafingProjectileDef;
         protected int strafingLeadCells;
         protected SoundDef strafingFireSound;
@@ -45,8 +40,7 @@ namespace AirstrikeMod
         protected int strafingFireOriginOffset = 3;
         protected int strafingRunWidth = 1;
 
-        // Null = same-map. Non-null = cross-map: the bombing skyfaller's ExitMap builds
-        // a return AerialVehicleInFlight back to this MapParent.
+        // Null = same-map. Non-null = cross-map return-flight target.
         protected MapParent originMapParent;
 
         public IntVec3? inPlaceAnchor;
@@ -148,8 +142,7 @@ namespace AirstrikeMod
             aerialVehicle?.ClearAndDestroy();
         }
 
-        // Called by both the world-flight arrival path and the in-place
-        // hover-launch path; returns false if validation/creation failed.
+        /// <summary>Shared by the world-flight arrival and the in-place hover-launch handoff; false when validation or creation failed.</summary>
         public bool SpawnBombingSkyfaller(Map map)
         {
             if (map == null) return false;
@@ -197,9 +190,7 @@ namespace AirstrikeMod
             // In-place sorties always go spline so entry/exit anchor consistently.
             var splineEligible = inPlaceAnchor.HasValue
                 || (segments.Count > 1
-                    && (pattern == OrdinancePattern.Single
-                        || pattern == OrdinancePattern.Line
-                        || pattern == OrdinancePattern.Strafing));
+                    && pattern is OrdinancePattern.Single or OrdinancePattern.Line or OrdinancePattern.Strafing);
             if (splineEligible)
             {
                 BuildPolyline(map, segments, inPlaceAnchor, inPlaceForward, hoverApproachCells,
@@ -227,8 +218,18 @@ namespace AirstrikeMod
                 spawnRot = segments[0].flightDir;
             }
 
-            GenSpawn.Spawn(skyfaller, spawnCell, map, spawnRot);
+            GenSpawn.Spawn(skyfaller, ClampFootprintToMap(spawnCell, map), map, spawnRot);
             return true;
+        }
+
+        /// <summary>Vehicle Framework 1.7 writes the whole footprint into a native grid on spawn without a bounds check; the skyfaller draws from its own position, so the claim cell only needs to be on the map.</summary>
+        private IntVec3 ClampFootprintToMap(IntVec3 cell, Map map)
+        {
+            var size = vehicle.VehicleDef.Size;
+            var margin = Mathf.Max(size.x, size.z) / 2 + 1;
+            return new IntVec3(
+                Mathf.Clamp(cell.x, margin, map.Size.x - 1 - margin), 0,
+                Mathf.Clamp(cell.z, margin, map.Size.z - 1 - margin));
         }
 
         private const int POLYLINE_EDGE_MARGIN = 1;
@@ -304,7 +305,7 @@ namespace AirstrikeMod
             {
                 return new IntVec3(sx - 1 - POLYLINE_EDGE_MARGIN, through.y, through.z);
             }
-            var tCandidates = new float[4];
+            Span<float> tCandidates = stackalloc float[4];
             tCandidates[0] = dx != 0 ? (POLYLINE_EDGE_MARGIN - through.x) / (float)dx : float.PositiveInfinity;
             tCandidates[1] = dx != 0 ? (sx - 1 - POLYLINE_EDGE_MARGIN - through.x) / (float)dx : float.PositiveInfinity;
             tCandidates[2] = dz != 0 ? (POLYLINE_EDGE_MARGIN - through.z) / (float)dz : float.PositiveInfinity;
@@ -318,10 +319,7 @@ namespace AirstrikeMod
             return new IntVec3(x, through.y, z);
         }
 
-        /// <summary>
-        /// Larger constant = slower buzz. Bounded so pathological FlightSpeed values
-        /// don't produce a one-frame blur or a 60-second camera lock.
-        /// </summary>
+        /// <summary>Larger = slower buzz; ComputeBuzzTicks clamps so pathological FlightSpeed values can't produce a one-frame blur or a 60-second camera lock.</summary>
         private const float BUZZ_TIME_CONSTANT = 30f;
 
         public static int ComputeBuzzTicks(IntVec3 start, IntVec3 end, VehiclePawn vehicle)
@@ -333,10 +331,7 @@ namespace AirstrikeMod
             return Mathf.Clamp(ticks, 60, 1800);
         }
 
-        /// <summary>
-        /// Full-map edge-to-edge in flightDir. The buzz always enters and exits off-map
-        /// for visual consistency regardless of where the target is.
-        /// </summary>
+        /// <summary>Full-map edge-to-edge in flightDir, so the buzz always enters and exits off-map wherever the target is.</summary>
         public static void ChooseFlightLine(Map map, IntVec3 anchor, Rot4 dir,
             out IntVec3 start, out IntVec3 end)
         {

@@ -3,9 +3,7 @@ using Verse;
 
 namespace AirstrikeMod
 {
-    // Layered icon: draws iconUnderlay first using the same offset/scale logic the base
-    // uses for the main icon, then chains to base for the overlay. Used to draw the
-    // selected ordnance's uiIcon beneath the strike-mode icon.
+    /// <summary>Draws iconUnderlay (the selected ordnance) with the base icon's offset/scale logic, then the strike-mode icon on top.</summary>
     public class Command_AirstrikeLaunch : Vehicles.Command_ActionHighlighter
     {
         public Texture2D iconUnderlay;

@@ -4,9 +4,7 @@ using Verse;
 
 namespace AirstrikeMod
 {
-    // Subclass of VF's ProjectileSkyfaller. Animates a bomb falling from origin to
-    // destination, then runs our own explosion at impact rather than the wrapped
-    // projectile's default Launch path.
+    /// <summary>Animates a bomb falling from origin to destination, then runs ExplosionFx at impact instead of the wrapped projectile's Launch path.</summary>
     public class ProjectileSkyfaller_AirstrikeBomb : ProjectileSkyfaller
     {
         public ThingDef ordinance;

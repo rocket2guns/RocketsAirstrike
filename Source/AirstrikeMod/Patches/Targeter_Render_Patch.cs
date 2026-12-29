@@ -4,9 +4,7 @@ using Verse;
 
 namespace AirstrikeMod.Patches
 {
-    /// <summary>
-    /// Draws the explosion radius ring at the cursor during stage-A bomb-cell targeting.
-    /// </summary>
+    /// <summary>Draws the explosion radius ring at the cursor during stage-A bomb-cell targeting.</summary>
     [HarmonyPatch(typeof(Targeter), nameof(Targeter.TargeterUpdate))]
     public static class Targeter_TargeterUpdate_Patch
     {

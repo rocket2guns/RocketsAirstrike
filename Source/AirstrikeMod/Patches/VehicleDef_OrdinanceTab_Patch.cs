@@ -6,9 +6,7 @@ using Verse;
 
 namespace AirstrikeMod.Patches
 {
-    /// <summary>
-    /// Auto-injects ITab_Vehicle_Ordinance onto any VehicleDef whose XML adds at least one ordinance-requiring airstrike comp
-    /// </summary>
+    /// <summary>Auto-injects ITab_Vehicle_Ordinance onto any VehicleDef whose XML adds at least one ordinance-requiring airstrike comp</summary>
     [HarmonyPatch(typeof(VehicleDef), nameof(VehicleDef.ResolveReferences))]
     internal static class VehicleDef_OrdinanceTab_Patch
     {

@@ -8,9 +8,7 @@ using Verse.Sound;
 
 namespace AirstrikeMod
 {
-    // Custom rectangular targeter for Bombing Run. VF auto-discovers BaseTargeter
-    // subclasses via reflection in Vehicles.Targeters' static ctor; a parameterless
-    // ctor and storing the singleton in PostInit is the entire registration.
+    /// <summary>Rectangular Bombing Run targeter; VF discovers BaseTargeter subclasses by reflection, so the parameterless ctor plus PostInit is the whole registration.</summary>
     public class BombingRunTargeter : BaseTargeter
     {
         public static BombingRunTargeter Instance { get; private set; }
@@ -27,7 +25,6 @@ namespace AirstrikeMod
         private Rot4 rotation = Rot4.East;
 
         private readonly List<BombingSegment> lockedSegments = new();
-        // Reused across frames; sized for the largest reasonable footprint.
         private readonly List<IntVec3> footprintBuffer = new(256);
 
         public override bool IsTargeting => action != null;
@@ -74,7 +71,7 @@ namespace AirstrikeMod
         {
             HandleRotationShortcuts();
 
-            if (Event.current.type == EventType.MouseDown && Event.current.button == 0)
+            if (Event.current.type is EventType.MouseDown && Event.current.button == 0)
             {
                 var cursorCell = UI.MouseCell();
                 if (action != null && cursorCell.InBounds(map) && IsValidPlacement(cursorCell))
@@ -82,7 +79,6 @@ namespace AirstrikeMod
                     AirstrikeDefOf.ROCKET_InterfaceBeep1.PlayOneShotOnCamera(null);
                     var drops = ComputeDropCells(cursorCell, rotation, ordinance, dropCount);
                     var dir = rotation;
-                    // total committed
                     var roomForMore = lockedSegments.Count + 1 < maxChain;
                     if (Event.current.shift && roomForMore)
                     {
@@ -90,7 +86,6 @@ namespace AirstrikeMod
                     }
                     else
                     {
-                        // final segment
                         lockedSegments.Add(new BombingSegment(drops, dir));
                         var chain = new List<BombingSegment>(lockedSegments);
                         var callback = action;
@@ -105,8 +100,8 @@ namespace AirstrikeMod
                 Event.current.Use();
             }
 
-            // Right-click commits the locked chain if any targets have been placed
-            if (Event.current.type == EventType.MouseDown && Event.current.button == 1)
+            // Right-click commits the locked chain if any targets have been placed, otherwise cancels.
+            if (Event.current.type is EventType.MouseDown && Event.current.button == 1)
             {
                 if (lockedSegments.Count > 0)
                 {
@@ -139,12 +134,12 @@ namespace AirstrikeMod
             // Middle-click tap-and-release rotates clockwise (matches LandingTargeter).
             if (Event.current.button == 2)
             {
-                if (Event.current.type == EventType.MouseDown)
+                if (Event.current.type is EventType.MouseDown)
                 {
                     Event.current.Use();
                     middleMouseDownTime = Time.realtimeSinceStartup;
                 }
-                if (Event.current.type == EventType.MouseUp &&
+                if (Event.current.type is EventType.MouseUp &&
                     Time.realtimeSinceStartup - middleMouseDownTime < 0.15f)
                 {
                     rotationDirection = RotationDirection.Clockwise;
@@ -155,7 +150,7 @@ namespace AirstrikeMod
             if (KeyBindingDefOf.Designator_RotateLeft.KeyDownEvent)
                 rotationDirection = RotationDirection.Counterclockwise;
 
-            if (rotationDirection != RotationDirection.None)
+            if (rotationDirection is not RotationDirection.None)
             {
                 SoundDefOf.DragSlider.PlayOneShotOnCamera(null);
                 rotation.Rotate(rotationDirection);
@@ -185,7 +180,6 @@ namespace AirstrikeMod
 
         public override void TargeterUpdate()
         {
-            // locked targets: faded rectangles + connecting lines
             for (var i = 0; i < lockedSegments.Count; i++)
             {
                 var seg = lockedSegments[i];
@@ -197,7 +191,6 @@ namespace AirstrikeMod
             }
             DrawChainLines();
 
-            // live cursor footprint.
             var cursorCell = UI.MouseCell();
             if (!cursorCell.InBounds(map) || ordinance == null)
                 return;
@@ -257,7 +250,6 @@ namespace AirstrikeMod
                 DrawLine(prev, next, ChainLineColor);
                 prev = next;
             }
-            // Last locked → live cursor.
             DrawLine(prev, UI.MouseCell().ToVector3Shifted(), ChainLineColor);
         }
 

@@ -13,6 +13,10 @@ namespace AirstrikeMod
         private static readonly List<IntVec3> _invalidCellBuffer = new();
 
         private string _lastFailureReason;
+        private LanguageKey _failureLanguage;
+        private int _failureCount;
+        private string _failureLabel;
+        private string _failureText;
 
         public string LastFailureReason => _lastFailureReason;
 
@@ -51,11 +55,24 @@ namespace AirstrikeMod
             }
             if (failCount > 0)
             {
-                _lastFailureReason = "ROCKET_PreparedRunwayFailure".Translate(failCount, firstFailLabel);
+                _lastFailureReason = CachedFailure(failCount, firstFailLabel);
                 return false;
             }
             _lastFailureReason = null;
             return true;
+        }
+
+        private string CachedFailure(int failCount, string firstFailLabel)
+        {
+            var language = LanguageKey.Current;
+            if (_failureText != null && failCount == _failureCount && firstFailLabel == _failureLabel
+                && language.Equals(_failureLanguage))
+                return _failureText;
+            _failureLanguage = language;
+            _failureCount = failCount;
+            _failureLabel = firstFailLabel;
+            _failureText = "ROCKET_PreparedRunwayFailure".Translate(failCount, firstFailLabel);
+            return _failureText;
         }
 
         public void DrawTerrainFailures(Map map, CellRect rect, Color colorInvalid)
