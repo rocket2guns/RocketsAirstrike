@@ -39,7 +39,7 @@ If you have more than one map loaded, clicking a strike gizmo opens a menu to pi
 
 **Ships in this mod**
 
-- **Falcon** (`ROCKET_Falcon`) - jet aircraft, gated behind the Jet Aircraft research project (or Combat Vehicles when Vanilla Vehicles Expanded is loaded). Precision, Bombing Run, and Strafing Run.
+- **Falcon** (`ROCKET_Falcon`) - jet aircraft, gated behind the Jet Aircraft research project (which moves into the Vehicles research tab, behind Combat Vehicles, when Vanilla Vehicles Expanded is loaded). Precision, Bombing Run, and Strafing Run.
 - **Spirit** (`ROCKET_Spirit`) - stealth aircraft, gated behind the Stealth Aircraft research project. Precision and Bombing Run. Like the Falcon, it needs a prepared runway to launch.
 - **Apache** (`ROCKET_Apache`) - rotorcraft, gated behind the Jet Aircraft research project. Strafing Run, plus **Local Flight**: lift off, fly to a chosen cell on the same map, and land facing a chosen direction. It hovers up and down in place instead of using a runway.
 

@@ -44,7 +44,7 @@
         </match>
     </Operation>
 
-    <!-- Vanilla Vehicles Expanded: upgrade Falcon to use VVE research, car-part components, and tier-2 stat extension -->
+    <!-- Vanilla Vehicles Expanded: move the research projects into the Vehicles tab behind Combat Vehicles, use car-part components, and add the tier-2 stat extension -->
     <Operation Class="PatchOperationFindMod">
         <mods>
             <li>Vanilla Vehicles Expanded</li>
@@ -52,23 +52,30 @@
         <match Class="PatchOperationSequence">
             <operations>
                 <li Class="PatchOperationReplace">
-                    <xpath>Defs/Vehicles.VehicleBuildDef[defName="ROCKET_Falcon_Blueprint"]/researchPrerequisites</xpath>
+                    <xpath>Defs/ResearchProjectDef[defName="ROCKET_JetAircraft"]/prerequisites</xpath>
                     <value>
-                        <researchPrerequisites>
+                        <prerequisites>
                             <li>VVE_CombatVehicles</li>
-                        </researchPrerequisites>
+                        </prerequisites>
+                    </value>
+                </li>
+                <li Class="PatchOperationAdd">
+                    <xpath>Defs/ResearchProjectDef[defName="ROCKET_JetAircraft"]</xpath>
+                    <value>
+                        <tab>Vehicles</tab>
                     </value>
                 </li>
                 <li Class="PatchOperationReplace">
-                    <xpath>Defs/Vehicles.VehicleBuildDef[defName="ROCKET_Apache_Blueprint"]/researchPrerequisites</xpath>
+                    <xpath>Defs/ResearchProjectDef[defName="ROCKET_JetAircraft"]/researchViewX</xpath>
                     <value>
-                        <researchPrerequisites>
-                            <li>VVE_CombatVehicles</li>
-                        </researchPrerequisites>
+                        <researchViewX>4.00</researchViewX>
                     </value>
                 </li>
-                <li Class="PatchOperationRemove">
-                    <xpath>Defs/ResearchProjectDef[defName="ROCKET_JetAircraft"]</xpath>
+                <li Class="PatchOperationReplace">
+                    <xpath>Defs/ResearchProjectDef[defName="ROCKET_JetAircraft"]/researchViewY</xpath>
+                    <value>
+                        <researchViewY>2.00</researchViewY>
+                    </value>
                 </li>
                 <li Class="PatchOperationReplace">
                     <xpath>Defs/ResearchProjectDef[defName="ROCKET_StealthAircraft"]/prerequisites</xpath>
